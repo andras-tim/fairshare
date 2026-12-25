@@ -28,15 +28,16 @@ export async function decodeState(text) {
   return expand(JSON.parse(new TextDecoder().decode(json)));
 }
 
-// Hash params: s = state, lang = language override.
+// Hash params: s = state, lang = language override, view = result page.
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#/, ''));
-  return { s: p.get('s') ?? '', lang: p.get('lang') ?? '' };
+  return { s: p.get('s') ?? '', lang: p.get('lang') ?? '', view: p.get('view') ?? '' };
 }
 
-export function writeHash({ s, lang }) {
+export function writeHash({ s, lang, view }) {
   const p = new URLSearchParams();
   if (lang) p.set('lang', lang);
+  if (view) p.set('view', view);
   if (s) p.set('s', s);
   const text = p.toString();
   return text ? `#${text}` : '';

@@ -93,6 +93,9 @@ button.link { border: none; background: none; color: var(--accent); padding: 4px
 button.icon { border: none; background: none; font-size: 1.3rem; line-height: 1; padding: 2px 6px; color: var(--muted); }
 button.icon:hover { color: var(--minus); }
 .langs { display: flex; gap: 4px; }
+.tabs { display: flex; gap: 0; margin: 12px 0 4px; border-bottom: 2px solid var(--line); }
+.tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; margin-bottom: -2px; padding: 8px 16px; font-weight: 600; color: var(--muted); }
+.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
 .langs button { padding: 3px 8px; font-size: 0.85rem; }
 .people { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; }
 details { margin-top: 6px; }
@@ -116,8 +119,20 @@ summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .shares li.self { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .big { font-size: 1.15rem; font-weight: 600; }
-.balances li.plus .num { color: var(--plus); }
-.balances li.minus .num { color: var(--minus); }
+.balances > li { display: block; }
+.balances summary { list-style: none; color: inherit; font-size: inherit; }
+.balances summary::-webkit-details-marker { display: none; }
+.balances summary::before { content: "▸"; color: var(--muted); margin-right: 6px; }
+.balances details[open] summary::before { content: "▾"; }
+.balances details { margin: 0; }
+.sumrow { display: inline-flex; width: calc(100% - 1.2em); gap: 10px; }
+.lines { list-style: none; margin: 4px 0 8px 1.2em; padding: 0; font-size: 0.9rem; }
+.lines li { display: flex; gap: 10px; padding: 2px 0; }
+.lines li.done .num, .lines li.done .grow { text-decoration: line-through; color: var(--muted); }
+.summary { align-items: center; }
+.next { margin: 24px 0 8px; text-align: right; }
+.balances li.plus > details > summary .num { color: var(--plus); }
+.balances li.minus > details > summary .num { color: var(--minus); }
 .methods li { font-size: 0.9rem; color: var(--muted); }
 .methods li.pref { color: var(--fg); font-weight: 600; }
 code { font-size: 0.9em; background: var(--bg); padding: 1px 4px; border-radius: 4px; user-select: all; }

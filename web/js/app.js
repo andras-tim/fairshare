@@ -8,6 +8,8 @@ const root = document.getElementById('app');
 
 let state = emptyState();
 let langOverride = '';
+const PAGES = ['setup', 'items', 'result'];
+let page = 'items';
 let lang = 'en';
 let t = translator('en');
 let encoded = ''; // the state part of the current URL
@@ -155,13 +157,14 @@ async function save() {
   const s = await encodeState(state);
   if (seq !== saveSeq) return;
   encoded = s;
-  history.replaceState(null, '', writeHash({ s, lang: langOverride }) || location.pathname);
+  history.replaceState(null, '', writeHash({ s, lang: langOverride, view: page === 'items' ? '' : page }) || location.pathname);
   renderUrlInfo();
 }
 
 async function load() {
-  const { s, lang: l } = readHash(location.hash);
+  const { s, lang: l, view: v } = readHash(location.hash);
   langOverride = LANGS[l] ? l : '';
+  page = PAGES.includes(v) ? v : 'items';
   setLang();
   loadError = false;
   if (s && s !== encoded) {
@@ -187,7 +190,7 @@ function setLang() {
 }
 
 function shareUrl() {
-  return location.origin + location.pathname + writeHash({ s: encoded, lang: '' });
+  return location.origin + location.pathname + writeHash({ s: encoded, lang: '', view: page === 'items' ? '' : page });
 }
 
 async function copy(textValue, msg) {
@@ -230,6 +233,9 @@ function headerView() {
       text('title', state.title, (v) => (state.title = v), { placeholder: t('titlePh'), class: 'title' }),
       field(t('currency'), select('cur', state.cur, [...new Set([...CURRENCIES, state.cur])].map((c) => ({ value: c, label: c })), (v) => (state.cur = v)), 'inline'),
     ),
+    h('nav', { class: 'tabs' },
+      PAGES.map((p, i) => button(`${i + 1}. ${t(`tab.${p}`)}`, () => goPage(p), p === currentPage() ? 'active' : '')),
+    ),
     h('div', { class: 'row wrap actions' },
       button(t('copyLink'), () => save().then(() => copy(shareUrl(), t('linkCopied'))), 'primary'),
       button(t('newSheet'), () => {
@@ -241,6 +247,16 @@ function headerView() {
       h('span', { class: 'muted small', id: 'urlinfo' }),
     ),
   );
+}
+
+// Without wallets only the setup page makes sense.
+const currentPage = () => (state.wallets.length ? page : 'setup');
+
+function goPage(p) {
+  page = p;
+  save();
+  render();
+  window.scrollTo(0, 0);
 }
 
 function renderUrlInfo() {
@@ -307,7 +323,9 @@ function walletsView() {
 
 function sharesView(item, res, idx, paidKey = (s) => s.debtor) {
   if (res.error) return h('p', { class: 'warn small' }, t(`missing.${res.error}`));
-  return h('ul', { class: 'shares' },
+  const owing = res.shares.filter((s) => !s.self);
+  return detailsView(`i${item.id}.shares`, t('sharesSummary', { n: owing.length, paid: owing.filter((s) => s.paid).length }),
+    h('ul', { class: 'shares' },
     res.shares.map((s) =>
       h('li', { class: s.self ? 'self' : s.paid ? 'done' : '' },
         h('span', { class: 'grow' }, partyLabel(idx, s.debtor), ' → ', partyLabel(idx, s.creditorWallet)),
@@ -315,6 +333,7 @@ function sharesView(item, res, idx, paidKey = (s) => s.debtor) {
         s.self
           ? h('span', { class: 'muted small tag' }, t('own'))
           : check(`i${item.id}.paid.${paidKey(s)}`, s.paid, (v) => togglePaid(item, paidKey(s), v), t('paid')),
+        ),
       ),
     ),
   );
@@ -468,6 +487,33 @@ function summaryText(idx, list) {
   return lines.join('\n');
 }
 
+function itemLabel(idx, it) {
+  if (it.t === 'g') return `${t('giftWhat')}: ${idx.people.get(it.kid)?.name || '?'}${it.name ? ` (${it.name})` : ''}`;
+  if (it.t === 'p') return it.name || t('payment');
+  return it.name || t(it.t === 'e' ? 'expense' : 'debt');
+}
+
+// What makes up a wallet's balance: + gets, - pays.
+function walletLines(idx, wid) {
+  const dec = decimalsFor(state.cur);
+  const lines = [];
+  for (const it of state.items) {
+    const label = itemLabel(idx, it);
+    if (it.t === 'p') {
+      const u = toUnits(it.amount, dec);
+      if (it.from === wid) lines.push({ label, other: it.to, u, paid: true });
+      if (it.to === wid) lines.push({ label, other: it.from, u: -u, paid: true });
+      continue;
+    }
+    for (const s of itemShares(state, it, idx).shares) {
+      if (s.self) continue;
+      if (s.debtorWallet === wid) lines.push({ label, other: s.creditorWallet, u: -s.units, paid: s.paid });
+      if (s.creditorWallet === wid) lines.push({ label, other: s.debtorWallet, u: s.units, paid: s.paid });
+    }
+  }
+  return lines;
+}
+
 function settleView(idx) {
   const { bal } = balances(state);
   const list = transfers(state);
@@ -477,12 +523,27 @@ function settleView(idx) {
     check('simplify', state.simplify, (v) => (state.simplify = v), t('simplify')),
     state.simplify ? null : h('p', { class: 'muted small' }, t('simplifyOff')),
     h('h3', {}, t('balance')),
+    h('p', { class: 'muted small' }, t('balanceHelp')),
     h('ul', { class: 'balances' },
       state.wallets.map((w) => {
         const u = bal.get(w.id) ?? 0;
+        const lines = walletLines(idx, w.id);
         return h('li', { class: u > 0 ? 'plus' : u < 0 ? 'minus' : '' },
-          h('span', { class: 'grow' }, wname(w)),
-          h('span', { class: 'num' }, u ? `${u > 0 ? t('gets') : t('pays')} ${money(Math.abs(u))}` : t('even')),
+          detailsView(`bal${w.id}`,
+            h('span', { class: 'sumrow' },
+              h('span', { class: 'grow' }, wname(w)),
+              h('span', { class: 'num' }, u ? `${u > 0 ? t('gets') : t('pays')} ${money(Math.abs(u))}` : t('even')),
+            ),
+            h('ul', { class: 'lines' },
+              lines.map((l) =>
+                h('li', { class: l.paid && l.label !== t('payment') ? 'done' : '' },
+                  h('span', { class: 'grow' }, l.label, h('span', { class: 'muted' }, ` · ${l.u > 0 ? '←' : '→'} ${wname(idx.wallets.get(l.other))}`)),
+                  h('span', { class: 'num' }, `${l.u > 0 ? '+' : '−'}${money(Math.abs(l.u))}`),
+                  l.paid ? h('span', { class: 'muted small tag' }, t('paid')) : null,
+                ),
+              ),
+            ),
+          ),
         );
       }),
     ),
@@ -508,15 +569,27 @@ function settleView(idx) {
   );
 }
 
+function setupSummary() {
+  const people = state.wallets.flatMap((w) => w.people);
+  return h('div', { class: 'card summary row wrap' },
+    h('span', { class: 'grow' }, t('walletsSummary', { w: state.wallets.length, p: people.length, k: people.filter((p) => p.kid).length })),
+    button(t('editWallets'), () => goPage('setup'), 'link'),
+  );
+}
+
+const nextButton = (p) => h('div', { class: 'next' }, button(`${t(`tab.${p}`)} →`, () => goPage(p), 'primary'));
+
 function view() {
   const idx = buildIndex(state);
+  const pages = {
+    setup: () => [walletsView(), state.wallets.length ? nextButton('items') : null],
+    items: () => [setupSummary(), giftsView(idx), itemsView(idx), nextButton('result')],
+    result: () => [settleView(idx), paymentsView()],
+  };
   return h('div', {},
     headerView(),
     loadError ? h('p', { class: 'warn' }, t('badLink')) : null,
-    h('main', {},
-      walletsView(),
-      state.wallets.length ? [giftsView(idx), itemsView(idx), paymentsView(), settleView(idx)] : null,
-    ),
+    h('main', {}, pages[currentPage()]()),
     h('footer', { class: 'muted small' }, t('footer')),
     toastText ? h('div', { class: 'toast', role: 'status' }, toastText) : null,
   );

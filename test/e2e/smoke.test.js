@@ -128,12 +128,17 @@ test('example, typing and the URL round trip', opts, async () => {
   assert.equal(await js('return document.activeElement.value'), '30000,');
   await sleep(400);
 
+  // The shares of an item are collapsed; the result is on its own page, with its own link.
+  assert.equal(await js('return document.querySelector(".shares").checkVisibility()'), false);
+  assert.equal(await js('return document.querySelector(".transfers")'), null);
+  await js('document.querySelectorAll(".tabs button")[2].click()');
+  await sleep(400);
+  assert.ok(await js('return location.hash.includes("view=result")'));
   const transfersBefore = await js('return document.querySelector(".transfers").innerText');
   const url = await js('return location.href');
   await goto(url, 'hu-HU');
   assert.equal(await js('return document.documentElement.lang'), 'hu');
-  assert.equal(await js('return document.querySelector("h2").textContent'), 'Pénztárcák');
-  assert.equal(await js('return document.querySelector(\'[data-k="i17.amount"]\').value'), '30000');
+  assert.equal(await js('return document.querySelector("h2").textContent'), 'Elszámolás');
   const transfersAfter = await js('return document.querySelector(".transfers").innerText');
   assert.equal(transfersAfter.replace(/\D/g, ''), transfersBefore.replace(/\D/g, ''), 'same amounts after reload');
   assert.deepEqual(await js('return window.__errors'), []);
