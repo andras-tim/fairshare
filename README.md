@@ -1,7 +1,7 @@
 # FairShare
 
 Split shared expenses and gift pools between families and people, in the browser only. There is no server and no
-storage: the whole state lives in the link, so a bookmark keeps it and sending the link shares it.
+storage of the data: the whole state lives in the link, so a bookmark keeps it and sending the link shares it.
 
 Live: https://andras-tim.github.io/fairshare/
 
@@ -30,8 +30,9 @@ Live: https://andras-tim.github.io/fairshare/
 - **Sharing:** copy the link, the system share sheet where the browser has one, or a QR code of the link.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
-Languages: English and Hungarian, picked from the browser languages; the EN / HU switch overrides it (`lang` in the
-link, left out of a copied link).
+Languages: English and Hungarian, picked from the browser languages. The EN / HU switch overrides it, and the browser
+remembers that choice (`localStorage`, the only thing kept there; written only when the switch is used). A `lang=en` or
+`lang=hu` in a link wins over both until the switch is used; a copied link has none.
 
 ## The link
 

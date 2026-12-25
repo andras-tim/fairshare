@@ -4,16 +4,12 @@ import QrCode from './components/QrCode.vue';
 import WalletsPage from './components/WalletsPage.vue';
 import ItemsPage from './components/ItemsPage.vue';
 import ResultPage from './components/ResultPage.vue';
-import { LANGS, detectLang } from './lib/i18n.js';
+import { LANGS } from './lib/i18n.js';
 import { useStore, PAGES } from './store.js';
 
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
-const { sheet, view, page, lang, t, undoStack, redoStack, undo, redo, save, load, shareUrl, copy, goPage } = useStore();
+const { sheet, view, page, lang, t, setLang, undoStack, redoStack, undo, redo, save, load, shareUrl, copy, goPage } = useStore();
 const canShare = typeof navigator.share === 'function';
-
-function setLang(code) {
-  view.langOverride = code === detectLang('', navigator.languages) ? '' : code;
-}
 
 async function share() {
   await save();

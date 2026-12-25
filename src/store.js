@@ -23,7 +23,22 @@ document.addEventListener('input', (e) => {
   if (e.target.type === 'text') typing = { el: e.target, at: Date.now() };
 }, true);
 
-const lang = computed(() => detectLang(view.langOverride, navigator.languages));
+// The language: `lang` of the link, else the one picked earlier in this browser, else the browser's own.
+const LANG_KEY = 'fairshare.lang';
+const savedLang = ref('');
+try {
+  savedLang.value = localStorage.getItem(LANG_KEY) ?? '';
+} catch { /* storage is blocked: the choice lasts until the page is closed */ }
+const lang = computed(() => detectLang(view.langOverride || savedLang.value, navigator.languages));
+
+function setLang(code) {
+  savedLang.value = code;
+  view.langOverride = '';
+  try {
+    localStorage.setItem(LANG_KEY, code);
+  } catch { /* see above */ }
+}
+
 const t = computed(() => translator(lang.value));
 const idx = computed(() => buildIndex(sheet.value));
 // Without wallets only the setup page makes sense.
@@ -223,7 +238,7 @@ function replaceSheet(make) {
 export function useStore() {
   return {
     sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
-    undo, redo, save, load, shareUrl, copy, toast, goPage,
+    setLang, undo, redo, save, load, shareUrl, copy, toast, goPage,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, add,
     replaceSheet, exampleState, emptyState,
   };

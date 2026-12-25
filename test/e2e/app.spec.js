@@ -84,3 +84,18 @@ test('a second pool, and only wallets wherever money comes from or goes to', asy
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.pool .item')).toHaveCount(6);
 });
+
+test('the picked language is remembered, only after the switch is used', async ({ page }) => {
+  const title = page.getByRole('button', { name: /^1\. / });
+  const saved = () => page.evaluate(() => localStorage.length);
+  await page.goto('./#lang=hu');
+  await expect(title).toHaveText('1. Pénztárcák');
+  expect(await saved()).toBe(0);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(title).toHaveText('1. Wallets');
+  await expect(page).not.toHaveURL(/lang=/);
+  await page.getByRole('button', { name: 'HU', exact: true }).click();
+  await page.goto('about:blank');
+  await page.goto('./');
+  await expect(title).toHaveText('1. Pénztárcák');
+});
