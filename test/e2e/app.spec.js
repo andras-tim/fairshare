@@ -99,3 +99,58 @@ test('the picked language is remembered, only after the switch is used', async (
   await page.goto('./');
   await expect(title).toHaveText('1. Pénztárcák');
 });
+
+test('a shared sheet follows the edits of everyone, and a copy of it can be kept', async ({ page, browser }) => {
+  await loadExample(page);
+  await page.getByRole('button', { name: 'Edit together' }).click();
+  await expect(page.locator('.sharebox .notice')).toContainText('deleted 2 weeks after its last change');
+  await page.getByRole('button', { name: 'Start a shared sheet' }).click();
+  await expect(page).toHaveURL(/#r=[\w-]{22}$/);
+  await expect(page.locator('.sharebox .notice')).toContainText('Deleted on');
+
+  const other = await (await browser.newContext({ locale: 'hu-HU' })).newPage();
+  await other.goto(page.url());
+  const title = (p) => p.locator('input.title');
+  await expect(title(other)).toHaveValue('Christmas');
+
+  // Both edit at once: another field each.
+  const price = (p) => p.locator('.pool .item').first().getByRole('textbox').nth(0);
+  await title(page).fill('Christmas 2027');
+  await price(other).fill('16000');
+  await expect(price(page)).toHaveValue('16000', { timeout: 15000 });
+  await expect(title(other)).toHaveValue('Christmas 2027', { timeout: 15000 });
+
+  // Undo takes back only the own change.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(title(page)).toHaveValue('Christmas');
+  await expect(price(page)).toHaveValue('16000');
+  await expect(title(other)).toHaveValue('Christmas', { timeout: 15000 });
+
+  const [copy] = await Promise.all([other.waitForEvent('popup'), other.getByRole('link', { name: 'Mentés saját linkbe' }).click()]);
+  await expect(copy).toHaveURL(/#s=/);
+  await expect(price(copy)).toHaveValue('16000');
+  await expect(copy.locator('.sharebox')).toHaveCount(0);
+
+  // The own link of the starter is one step back.
+  await page.goBack();
+  await expect(page).toHaveURL(/#s=/);
+  await expect(price(page)).toHaveValue('15000');
+});
+
+test('an unknown shared sheet is reported', async ({ page }) => {
+  await page.goto('./#r=AAAAAAAAAAAAAAAAAAAAAA');
+  await expect(page.locator('.sharebox')).toContainText('has expired or does not exist');
+  await expect(page.locator('main')).toHaveCount(0);
+});
+
+test('a new sheet from this one keeps the wallets and the pools', async ({ page }) => {
+  await loadExample(page);
+  await page.getByRole('button', { name: '1. Wallets' }).click();
+  await page.getByRole('button', { name: 'New sheet from this one' }).click();
+  await expect(page.locator('.pool')).toHaveCount(1);
+  await expect(page.locator('.item')).toHaveCount(0);
+  await expect(page.locator('.summary')).toContainText('4 wallets');
+  await page.goBack();
+  await page.getByRole('button', { name: '2. Items' }).click();
+  await expect(page.locator('.item')).toHaveCount(5);
+});

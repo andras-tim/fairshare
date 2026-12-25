@@ -11,11 +11,19 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     { name: 'phone', use: { ...devices['Pixel 7'], channel: 'chrome' } },
   ],
-  webServer: {
+  webServer: [{
     // The explicit host matters: `localhost` may resolve to ::1 only, e.g. on the CI runner
     command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173/',
     reuseExistingServer: false,
     stdout: 'pipe',
-  },
+    env: { VITE_SHARE_API: 'http://127.0.0.1:8787' },
+  }, {
+    // The real worker in Cloudflare's local runtime; needs `npm --prefix worker ci`
+    command: 'npm --prefix worker run dev',
+    port: 8787,
+    reuseExistingServer: false,
+    stdout: 'pipe',
+    env: { WRANGLER_SEND_METRICS: 'false' },
+  }],
 });

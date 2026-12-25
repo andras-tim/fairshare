@@ -1,7 +1,8 @@
 # FairShare
 
-Split shared expenses and gift pools between families and people, in the browser only. There is no server and no
-storage of the data: the whole state lives in the link, so a bookmark keeps it and sending the link shares it.
+Split shared expenses and gift pools between families and people, in the browser. The whole state lives in the link, so
+a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared sheet, which is stored
+encrypted for 2 weeks.
 
 Live: https://andras-tim.github.io/fairshare/
 
@@ -28,6 +29,10 @@ Live: https://andras-tim.github.io/fairshare/
   every family can get its own link. Copy as text and print.
 - **Pages:** wallets (the setup, shown first, then a one-line summary), items, result (`view` in the link).
 - **Sharing:** copy the link, the system share sheet where the browser has one, or a QR code of the link.
+- **Shared sheet:** "Edit together" stores the sheet encrypted, and everyone who has its short link edits the same one;
+  changes appear for the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page
+  shows with the exact date; "Save to a link of my own" opens a copy that never expires.
+- **New sheet from this one:** keeps the wallets, people and pools without any item, e.g. for next year.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
 Languages: English and Hungarian, picked from the browser languages. The EN / HU switch overrides it, and the browser
@@ -42,6 +47,18 @@ never sent to the web server. A decoded state is untrusted input and is normaliz
 and a person named as payer, debtor or participant becomes their wallet.
 Typical sizes: the built-in example is about 570 characters.
 
+## The shared sheet
+
+`#r=<secret>`: 128 random bits. The id of the sheet and the AES-GCM key are both derived from it with HKDF, so the
+server sees only the id and the encrypted state, never the secret. Anyone who has the link can read and edit the sheet.
+
+- The server (`worker/`) is a Cloudflare Worker with one SQLite-backed Durable Object per sheet. It keeps the latest
+  copy with a revision number and an expiry, and refuses a write that is not based on the latest revision.
+- On a refused write the page merges the two versions field by field (`src/lib/merge.js`) and writes again. If two
+  people changed the same field, the later write wins; an item edited by one and removed by another stays.
+- A page in the foreground polls every 5 seconds; without a connection it keeps the changes in memory and retries.
+- Undo takes back only the changes made on that page.
+
 ## Layout
 
 | path | what |
@@ -52,6 +69,8 @@ Typical sizes: the built-in example is about 570 characters.
 | `src/lib/calc.js` | shares, balances and transfers, in integer minor units |
 | `src/lib/state.js` | state shape, validation, compaction, the example |
 | `src/lib/url.js` | state <-> link encoding |
+| `src/lib/share.js`, `src/lib/merge.js` | shared sheet: encryption, sync, three-way merge |
+| `worker/` | the store of the shared sheets, with its own `package.json` |
 | `src/lib/i18n.js` | UI strings |
 | `src/lib/qr.js` | QR code generator (byte mode, versions 1-40) |
 | `src/app.css` | styles |
@@ -66,12 +85,21 @@ Vue 3 with Vite, plain JavaScript. The only runtime dependency is `vue`; the dev
 Google Chrome for the browser tests (Playwright's `chrome` channel, no browser download).
 
 ```sh
-npm ci
+npm ci && npm --prefix worker ci
 npm run dev         # http://localhost:5173/
+npm --prefix worker run dev   # the local store; start the page with VITE_SHARE_API=http://127.0.0.1:8787
 npm test            # unit tests
-npm run test:e2e    # builds, serves dist/ and runs the browser tests
+npm run test:e2e    # builds, serves dist/, starts the local store and runs the browser tests
 npm run build       # dist/
 ```
 
 CI (`.github/workflows/ci.yml`) runs the unit tests, the build and the browser tests on every push and pull request,
 and deploys `dist/` to GitHub Pages from `master`, in about a minute.
+
+### Enabling the shared sheets
+
+Without the repo variable `SHARE_API` the page has no "Edit together" button and CI does not touch Cloudflare. CI needs:
+
+- secrets `CLOUDFLARE_API_TOKEN` (from the "Edit Cloudflare Workers" policy, limited to the one account) and
+  `CLOUDFLARE_ACCOUNT_ID`;
+- the variable `SHARE_API`: `https://fairshare.<account subdomain>.workers.dev`.

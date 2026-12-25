@@ -18,8 +18,9 @@ test('state survives the URL round trip', async () => {
 });
 
 test('hash params', () => {
-  assert.deepEqual(readHash(writeHash({ s: 'abc-_', lang: 'hu', view: 'result', me: 7 })), { s: 'abc-_', lang: 'hu', view: 'result', me: 7 });
-  assert.deepEqual(readHash('#s=x&me=evil'), { s: 'x', lang: '', view: '', me: 0 });
+  assert.deepEqual(readHash(writeHash({ s: 'abc-_', lang: 'hu', view: 'result', me: 7 })), { s: 'abc-_', r: '', lang: 'hu', view: 'result', me: 7 });
+  assert.deepEqual(readHash('#s=x&me=evil'), { s: 'x', r: '', lang: '', view: '', me: 0 });
+  assert.equal(writeHash({ s: 'x', r: 'y' }), '#r=y');
   assert.equal(writeHash({ s: '', lang: '' }), '');
 });
 

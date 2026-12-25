@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onBeforeUnmount } from 'vue';
+import SharedBar from './components/SharedBar.vue';
 import QrCode from './components/QrCode.vue';
 import WalletsPage from './components/WalletsPage.vue';
 import ItemsPage from './components/ItemsPage.vue';
@@ -8,7 +9,7 @@ import { LANGS } from './lib/i18n.js';
 import { useStore, PAGES } from './store.js';
 
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
-const { sheet, view, page, lang, t, setLang, undoStack, redoStack, undo, redo, save, load, shareUrl, copy, goPage } = useStore();
+const { sheet, view, page, lang, t, setLang, undoStack, redoStack, undo, redo, save, load, shareUrl, copy, goPage, shared } = useStore();
 const canShare = typeof navigator.share === 'function';
 
 async function share() {
@@ -61,6 +62,9 @@ onBeforeUnmount(() => {
       <button type="button" class="primary" @click="save().then(() => copy(shareUrl(), t('linkCopied')))">{{ t('copyLink') }}</button>
       <button v-if="canShare" type="button" @click="share">{{ t('share') }}</button>
       <button type="button" :class="{ active: view.qrOpen }" @click="toggleQr">{{ t('qr') }}</button>
+      <button v-if="shared.available && !shared.secret && sheet.wallets.length" type="button" :class="{ active: shared.open }" @click="shared.open = !shared.open">
+        {{ t('shareTogether') }}
+      </button>
       <span class="spacer" />
       <button type="button" class="icon-btn" :title="t('undo')" :aria-label="t('undo')" :disabled="!undoStack.length" @click="undo">↶</button>
       <button type="button" class="icon-btn" :title="t('redo')" :aria-label="t('redo')" :disabled="!redoStack.length" @click="redo">↷</button>
@@ -69,6 +73,7 @@ onBeforeUnmount(() => {
       <QrCode :text="shareUrl()" :label="t('qr')"><p class="warn small">{{ t('qrTooLong') }}</p></QrCode>
       <p class="muted small">{{ t('qrHelp') }} {{ t('urlLength', { n: shareUrl().length }) }}</p>
     </div>
+    <SharedBar />
     <nav class="tabs">
       <button
         v-for="(p, i) in PAGES"
@@ -84,11 +89,11 @@ onBeforeUnmount(() => {
   </header>
 
   <p v-if="view.loadError" class="warn">{{ t('badLink') }}</p>
-  <main>
+  <main v-if="!shared.secret || shared.ready">
     <WalletsPage v-if="page === 'setup'" />
     <ItemsPage v-else-if="page === 'items'" />
     <ResultPage v-else />
   </main>
-  <footer class="muted small">{{ t('footer') }}</footer>
+  <footer class="muted small">{{ t(shared.secret ? 'footerShared' : 'footer') }}</footer>
   <div v-if="view.toast" class="toast" role="status">{{ view.toast }}</div>
 </template>

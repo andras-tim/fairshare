@@ -20,6 +20,16 @@ export function newId(state) {
   return state.next++;
 }
 
+// People add things to a shared sheet at the same time, so there an id cannot be the next number.
+export function randomId() {
+  return crypto.getRandomValues(new Uint32Array(1))[0] + 1;
+}
+
+// A new sheet with the same households, people and pools, without any item.
+export function templateOf(state) {
+  return normalize({ ...JSON.parse(JSON.stringify(state)), items: [] });
+}
+
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
 const int = (v) => (Number.isInteger(v) && v > 0 ? v : 0);

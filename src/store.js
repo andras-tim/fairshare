@@ -1,15 +1,21 @@
 // App state: the sheet (synced to the URL hash), the view (page, wallet focus, language) and undo / redo.
 
 import { reactive, ref, computed, watch } from 'vue';
-import { emptyState, exampleState, newId } from './lib/state.js';
+import { emptyState, exampleState, newId, randomId, templateOf } from './lib/state.js';
 import { encodeState, decodeState, readHash, writeHash } from './lib/url.js';
 import { detectLang, translator } from './lib/i18n.js';
 import { buildIndex, decimalsFor, toUnits } from './lib/calc.js';
+import { createSync, isSecret, newSecret } from './lib/share.js';
+import { merge } from './lib/merge.js';
 
 export const PAGES = ['setup', 'items', 'result'];
 
 const sheet = ref(emptyState());
 const view = reactive({ page: 'items', me: 0, langOverride: '', qrOpen: false, loadError: false, toast: '' });
+// The shared sheet, if the page shows one. `ready`: its contents have arrived.
+const SHARE_API = import.meta.env.VITE_SHARE_API ?? '';
+const shared = reactive({ available: !!SHARE_API, open: false, busy: false, secret: '', ready: false, status: '', exp: 0 });
+let sync = null;
 const encoded = ref('');
 const undoStack = ref([]);
 const redoStack = ref([]);
@@ -82,6 +88,12 @@ function undoRedo(from, to) {
 const undo = () => undoRedo(undoStack, redoStack);
 const redo = () => undoRedo(redoStack, undoStack);
 
+function clearUndo() {
+  undoStack.value = [];
+  redoStack.value = [];
+  lastField = null;
+}
+
 // ---------- URL sync ----------
 
 function viewParams(p = view.page, me = view.me) {
@@ -102,17 +114,23 @@ async function save() {
   const s = await encodeState(sheet.value);
   if (seq !== saveSeq) return;
   encoded.value = s;
-  history.replaceState(null, '', writeHash({ s, lang: view.langOverride, ...viewParams() }) || location.pathname);
+  sync?.changed();
+  history.replaceState(null, '', writeHash({ s, r: shared.secret, lang: view.langOverride, ...viewParams() }) || location.pathname);
 }
 
 watch(() => [view.page, view.me, view.langOverride], () => save());
 
 async function load() {
-  const { s, lang: l, view: v, me } = readHash(location.hash);
+  const { s, r, lang: l, view: v, me } = readHash(location.hash);
   view.langOverride = l === 'en' || l === 'hu' ? l : '';
   view.page = PAGES.includes(v) ? v : 'items';
   view.me = me;
   view.loadError = false;
+  if (r) {
+    if (r !== shared.secret) openShared(r);
+    return;
+  }
+  if (shared.secret) leaveShared();
   if (s && s === encoded.value) return;
   if (!s) {
     restore(emptyState());
@@ -128,7 +146,93 @@ async function load() {
   }
 }
 
-const shareUrl = (p, me) => location.origin + location.pathname + writeHash({ s: encoded.value, lang: '', ...viewParams(p, me) });
+const linkTo = (what, p, me) => location.origin + location.pathname + writeHash({ ...what, lang: '', ...viewParams(p, me) });
+const shareUrl = (p, me) => linkTo({ s: encoded.value, r: shared.secret }, p, me);
+// The link that holds the whole sheet itself, also while a shared one is open.
+const ownUrl = () => linkTo({ s: encoded.value });
+
+// ---------- shared sheet ----------
+
+function startSync(secret) {
+  sync = createSync({
+    api: SHARE_API,
+    secret,
+    getState: () => sheet.value,
+    setState: takeRemote,
+    onStatus: (status, exp) => Object.assign(shared, { status, exp }),
+  });
+}
+
+// Others changed something. The undo steps are carried over, so undo takes back only the changes made here.
+function takeRemote(next) {
+  const before = JSON.parse(JSON.stringify(sheet.value));
+  if (shared.ready) {
+    const carry = (step) => JSON.stringify(merge(before, JSON.parse(step), next));
+    undoStack.value = undoStack.value.map(carry);
+    redoStack.value = redoStack.value.map(carry);
+  }
+  shared.ready = true;
+  restore(next);
+}
+
+function openShared(secret) {
+  leaveShared();
+  clearTimeout(saveTimer);
+  saveSeq++;
+  restore(emptyState());
+  clearUndo();
+  Object.assign(shared, { secret, ready: false, status: 'loading', exp: 0 });
+  if (!SHARE_API || !isSecret(secret)) {
+    shared.status = 'broken';
+    return;
+  }
+  startSync(secret);
+  sync.open();
+}
+
+function leaveShared() {
+  sync?.stop();
+  sync = null;
+  Object.assign(shared, { open: false, secret: '', ready: false, status: '', exp: 0 });
+  clearUndo();
+}
+
+// Turns the sheet of the page into a shared one; its own link stays one step back in the browser history.
+async function publish() {
+  shared.busy = true;
+  try {
+    await save();
+    const secret = newSecret();
+    startSync(secret);
+    await sync.create();
+    clearUndo();
+    Object.assign(shared, { secret, ready: true, open: false });
+    history.pushState(null, '', location.href);
+    await save();
+  } catch {
+    sync?.stop();
+    sync = null;
+    toast(t.value('shareFailed'));
+  } finally {
+    shared.busy = false;
+  }
+}
+
+// A new sheet of one's own with the same wallets and pools; the current one stays one step back.
+async function fromTemplate() {
+  await save();
+  const next = templateOf(sheet.value);
+  if (shared.secret) leaveShared();
+  history.pushState(null, '', location.href);
+  restore(next);
+  clearUndo();
+  await save();
+  goPage('items');
+  toast(t.value('templateDone'));
+}
+
+document.addEventListener('visibilitychange', () => document.hidden || sync?.wake());
+window.addEventListener('beforeunload', (e) => sync?.unsaved() && e.preventDefault());
 
 // ---------- helpers ----------
 
@@ -193,25 +297,27 @@ function removePool(pool) {
   sheet.value.pools = sheet.value.pools.filter((p) => p !== pool);
 }
 
+const nextId = (s) => (shared.secret ? randomId() : newId(s));
+
 const add = {
   wallet() {
     const s = sheet.value;
-    const w = { id: newId(s), name: '', people: [], cash: false, acct: '', rev: '', other: '', pref: '' };
-    w.people.push({ id: newId(s), name: '', kid: false });
+    const w = { id: nextId(s), name: '', people: [], cash: false, acct: '', rev: '', other: '', pref: '' };
+    w.people.push({ id: nextId(s), name: '', kid: false });
     s.wallets.push(w);
   },
   person(w) {
-    w.people.push({ id: newId(sheet.value), name: '', kid: false });
+    w.people.push({ id: nextId(sheet.value), name: '', kid: false });
   },
   // A new pool starts with the settings of the last one.
   pool() {
     const s = sheet.value;
     const last = s.pools.at(-1);
-    s.pools.push({ id: newId(s), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])] });
+    s.pools.push({ id: nextId(s), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])] });
   },
   gift(pool, kid = 0) {
     const s = sheet.value;
-    s.items.push({ id: newId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, split: false });
+    s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, split: false });
   },
   kidGifts(pool) {
     const have = new Set(sheet.value.items.filter((it) => it.t === 'g' && it.pool === pool.id).map((it) => it.kid));
@@ -219,15 +325,15 @@ const add = {
   },
   expense() {
     const s = sheet.value;
-    s.items.push({ id: newId(s), t: 'e', name: '', paid: [], by: 0, amount: 0, among: s.wallets.map((w) => w.id), mode: '', wt: {}, ex: {} });
+    s.items.push({ id: nextId(s), t: 'e', name: '', paid: [], by: 0, amount: 0, among: s.wallets.map((w) => w.id), mode: '', wt: {}, ex: {} });
   },
   debt() {
     const s = sheet.value;
-    s.items.push({ id: newId(s), t: 'd', name: '', paid: [], from: 0, to: 0, amount: 0 });
+    s.items.push({ id: nextId(s), t: 'd', name: '', paid: [], from: 0, to: 0, amount: 0 });
   },
   payment(from = 0, to = 0, amount = 0) {
     const s = sheet.value;
-    s.items.push({ id: newId(s), t: 'p', name: '', paid: [], from, to, amount });
+    s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount });
   },
 };
 
@@ -240,6 +346,6 @@ export function useStore() {
     sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
     setLang, undo, redo, save, load, shareUrl, copy, toast, goPage,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, add,
-    replaceSheet, exampleState, emptyState,
+    shared, publish, ownUrl, fromTemplate, replaceSheet, exampleState, emptyState,
   };
 }

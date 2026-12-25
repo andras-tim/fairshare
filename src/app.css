@@ -191,3 +191,8 @@ footer { margin: 32px 0 12px; }
   body { background: #fff; color: #000; }
   .card { break-inside: avoid; border-color: #999; }
 }
+.sharebox { margin: 10px 0 0; }
+.sharebox p { margin: 0 0 8px; }
+.sharebox .row { align-items: center; }
+.notice { border-left: 3px solid var(--warn); padding-left: 8px; }
+.sharebox a { color: var(--accent); }
