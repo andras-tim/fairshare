@@ -18,6 +18,10 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm test
+      # ubuntu-latest ships Google Chrome
+      - run: npm run test:e2e
+        env:
+          CHROME: google-chrome
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'

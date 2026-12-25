@@ -2,8 +2,12 @@
   "name": "fairshare",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "test": "node --test 'test/*.test.js'"
+    "test": "node --test 'test/*.test.js'",
+    "test:e2e": "node --test 'test/e2e/*.test.js'",
+    "serve": "python3 -m http.server -d web -b 127.0.0.1 8000"
   }
 }

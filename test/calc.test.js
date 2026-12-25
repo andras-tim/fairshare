@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { itemShares, splitEven, transfers, balances } from '../web/js/calc.js';
+import { normalize, exampleState } from '../web/js/state.js';
+
+const fam = (id, name, kids = []) => ({
+  id, name, people: [{ id: id + 1, name: `${name} adult` }, ...kids.map((k, i) => ({ id: id + 2 + i, name: k, kid: true }))],
+});
+
+// 7 wallets, 5000 per family, the recipient's family does not pay into its own child's pool.
+const pool = (items, gift = {}) => normalize({
+  wallets: [fam(10, 'A', ['a1', 'a2']), fam(20, 'B', ['b1']), fam(30, 'C'), fam(40, 'D'), fam(50, 'E'), fam(60, 'F'), fam(70, 'G')],
+  gift: { on: true, per: 5000, own: false, ...gift },
+  items,
+});
+const owed = (s, it) => Object.fromEntries(itemShares(s, it).shares.map((x) => [x.debtorWallet, x.self ? 'self' : x.units]));
+
+test('splitEven keeps the total', () => {
+  assert.deepEqual(splitEven(10, 3), [4, 3, 3]);
+  assert.deepEqual(splitEven(0, 2), [0, 0]);
+});
+
+test('gift within budget: 6 other families pay equally to the parents', () => {
+  const s = pool([{ id: 1, t: 'g', kid: 12, price: 30000 }]);
+  assert.deepEqual(owed(s, s.items[0]), { 20: 5000, 30: 5000, 40: 5000, 50: 5000, 60: 5000, 70: 5000 });
+});
+
+test('gift below budget: the price is split', () => {
+  const s = pool([{ id: 1, t: 'g', kid: 12, price: 24000 }]);
+  assert.equal(Object.values(owed(s, s.items[0])).reduce((a, b) => a + b), 24000);
+  assert.equal(owed(s, s.items[0])[20], 4000);
+});
+
+test('gift over budget: the family covers the overage by default', () => {
+  const s = pool([{ id: 1, t: 'g', kid: 22, price: 36000, by: 31 }]); // b1's gift bought by C
+  const o = owed(s, s.items[0]);
+  assert.equal(o[20], 6000); // B: overage only
+  assert.equal(o[30], 'self');
+  assert.equal(o[10], 5000);
+});
+
+test('gift over budget, split: the overage is shared by the family and the contributors', () => {
+  const s = pool([{ id: 1, t: 'g', kid: 22, price: 37000, split: true }]);
+  const o = owed(s, s.items[0]);
+  assert.equal(o[20], 'self');
+  assert.equal(o[10], 6000); // 5000 + 7000/7
+});
+
+test('recipient family contributes when own is on', () => {
+  const s = pool([{ id: 1, t: 'g', kid: 12, price: 35000, by: 22 }], { own: true });
+  assert.equal(owed(s, s.items[0])[10], 5000);
+});
+
+test('excluded wallet does not pay', () => {
+  const s = pool([{ id: 1, t: 'g', kid: 12, price: 25000 }], { out: [70] });
+  assert.equal(owed(s, s.items[0])[70], undefined);
+  assert.equal(owed(s, s.items[0])[60], 5000);
+});
+
+test('circular debts cancel out', () => {
+  const s = normalize({
+    wallets: [fam(10, 'A'), fam(20, 'B'), fam(30, 'C')],
+    items: [
+      { id: 1, t: 'd', from: 11, to: 21, amount: 100 },
+      { id: 2, t: 'd', from: 21, to: 31, amount: 100 },
+      { id: 3, t: 'd', from: 31, to: 11, amount: 100 },
+    ],
+  });
+  assert.deepEqual(transfers(s), []);
+  s.simplify = false; // pairwise settling keeps the cycle
+  assert.equal(transfers(s).length, 3);
+});
+
+test('pairwise mode keeps each pair', () => {
+  const s = normalize({
+    simplify: false,
+    wallets: [fam(10, 'A'), fam(20, 'B'), fam(30, 'C')],
+    items: [
+      { id: 1, t: 'd', from: 11, to: 21, amount: 100 },
+      { id: 2, t: 'd', from: 21, to: 31, amount: 100 },
+    ],
+  });
+  assert.deepEqual(transfers(s), [{ from: 10, to: 20, units: 100 }, { from: 20, to: 30, units: 100 }]);
+  s.simplify = true;
+  assert.deepEqual(transfers(s), [{ from: 10, to: 30, units: 100 }]);
+});
+
+test('paid shares and payments reduce the balance', () => {
+  const s = normalize({
+    wallets: [fam(10, 'A'), fam(20, 'B')],
+    items: [
+      { id: 1, t: 'e', by: 11, amount: 300, among: [10, 20, 21] },
+      { id: 2, t: 'p', from: 20, to: 10, amount: 50 },
+    ],
+  });
+  assert.deepEqual(transfers(s), [{ from: 20, to: 10, units: 150 }]);
+  s.items[0].paid = [21];
+  assert.deepEqual(transfers(s), [{ from: 20, to: 10, units: 50 }]);
+});
+
+test('example balances sum to zero', () => {
+  const { bal } = balances(exampleState());
+  assert.equal([...bal.values()].reduce((a, b) => a + b), 0);
+});

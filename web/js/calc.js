@@ -1,0 +1,183 @@
+// Pure computation: shares of each item, wallet balances, settlement transfers.
+// Money is handled in integer minor units ("units") to avoid float drift.
+
+const ZERO_DECIMAL = new Set(['HUF', 'JPY', 'KRW', 'ISK', 'CLP', 'VND']);
+
+export function decimalsFor(cur) {
+  return ZERO_DECIMAL.has(String(cur).toUpperCase()) ? 0 : 2;
+}
+
+export function toUnits(amount, dec) {
+  const n = Number(amount);
+  return Number.isFinite(n) ? Math.round(n * 10 ** dec) : 0;
+}
+
+export function fromUnits(units, dec) {
+  return units / 10 ** dec;
+}
+
+// Splits `total` units into `n` integer parts; the first parts get the remainder.
+export function splitEven(total, n) {
+  if (n <= 0) return [];
+  const base = Math.floor(total / n);
+  const rest = total - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < rest ? 1 : 0));
+}
+
+export function buildIndex(state) {
+  const wallets = new Map();
+  const people = new Map();
+  const walletOfPerson = new Map();
+  for (const w of state.wallets) {
+    wallets.set(w.id, w);
+    for (const p of w.people) {
+      people.set(p.id, p);
+      walletOfPerson.set(p.id, w.id);
+    }
+  }
+  // A party is a wallet id or a person id; both resolve to a wallet.
+  const walletOf = (party) => (wallets.has(party) ? party : walletOfPerson.get(party));
+  const partyName = (party) => wallets.get(party)?.name ?? people.get(party)?.name ?? '?';
+  return { wallets, people, walletOf, partyName };
+}
+
+// Wallets that take part in the gift pool.
+export function poolWallets(state) {
+  const out = new Set(state.gift.out);
+  return state.wallets.filter((w) => !out.has(w.id)).map((w) => w.id);
+}
+
+// Returns { shares, info, error }.
+// share: { debtor (party id), debtorWallet, creditorWallet, units, self, paid }
+export function itemShares(state, item, idx = buildIndex(state)) {
+  const dec = decimalsFor(state.cur);
+  const mk = (debtor, creditorWallet, units, paidKey = debtor) => {
+    const debtorWallet = idx.walletOf(debtor);
+    return {
+      debtor,
+      debtorWallet,
+      creditorWallet,
+      units,
+      self: debtorWallet === creditorWallet,
+      paid: item.paid.includes(paidKey),
+    };
+  };
+
+  if (item.t === 'd') {
+    const units = toUnits(item.amount, dec);
+    const cw = idx.walletOf(item.to);
+    if (!idx.walletOf(item.from) || !cw) return { shares: [], error: 'party' };
+    if (units <= 0) return { shares: [], error: 'amount' };
+    return { shares: [mk(item.from, cw, units)] };
+  }
+
+  if (item.t === 'e') {
+    const units = toUnits(item.amount, dec);
+    const cw = idx.walletOf(item.by);
+    const among = item.among.filter((p) => idx.walletOf(p));
+    if (!cw) return { shares: [], error: 'party' };
+    if (!among.length) return { shares: [], error: 'among' };
+    if (units <= 0) return { shares: [], error: 'amount' };
+    const parts = splitEven(units, among.length);
+    return { shares: among.map((p, i) => mk(p, cw, parts[i])) };
+  }
+
+  if (item.t === 'g') {
+    const kidWallet = idx.walletOf(item.kid);
+    if (!kidWallet) return { shares: [], error: 'kid' };
+    const buyerWallet = item.by ? idx.walletOf(item.by) : kidWallet;
+    if (!buyerWallet) return { shares: [], error: 'party' };
+    const price = toUnits(item.price, dec);
+    const per = toUnits(state.gift.per, dec);
+    const contributors = poolWallets(state).filter((w) => state.gift.own || w !== kidWallet);
+    const n = contributors.length;
+    const budget = per * n;
+    const info = { kidWallet, buyerWallet, budget, price, overage: Math.max(0, price - budget), n };
+    if (price <= 0) return { shares: [], info, error: 'price' };
+    if (!n) return { shares: [], info, error: 'pool' };
+
+    const owe = new Map(); // wallet -> units
+    const add = (w, u) => owe.set(w, (owe.get(w) ?? 0) + u);
+    if (price <= budget) {
+      splitEven(price, n).forEach((u, i) => add(contributors[i], u));
+    } else {
+      contributors.forEach((w) => add(w, per));
+      if (item.split) {
+        // The recipient's family is in the split even when it pays nothing into the pool.
+        const splitters = contributors.includes(kidWallet) ? contributors : [kidWallet, ...contributors];
+        splitEven(info.overage, splitters.length).forEach((u, i) => add(splitters[i], u));
+      } else {
+        add(kidWallet, info.overage);
+      }
+    }
+    const shares = [...owe].filter(([, u]) => u > 0).map(([w, u]) => mk(w, buyerWallet, u));
+    return { shares, info };
+  }
+
+  return { shares: [] };
+}
+
+// Positive balance: the wallet gets money; negative: it pays.
+export function balances(state) {
+  const idx = buildIndex(state);
+  const dec = decimalsFor(state.cur);
+  const bal = new Map(state.wallets.map((w) => [w.id, 0]));
+  const pair = new Map(); // "a>b" -> units a owes b (before netting)
+  const addPair = (a, b, u) => {
+    const k = `${a}>${b}`;
+    pair.set(k, (pair.get(k) ?? 0) + u);
+  };
+  for (const item of state.items) {
+    if (item.t === 'p') {
+      const u = toUnits(item.amount, dec);
+      if (!bal.has(item.from) || !bal.has(item.to) || u <= 0) continue;
+      bal.set(item.from, bal.get(item.from) + u);
+      bal.set(item.to, bal.get(item.to) - u);
+      addPair(item.to, item.from, u);
+      continue;
+    }
+    for (const s of itemShares(state, item, idx).shares) {
+      if (s.self || s.paid) continue;
+      bal.set(s.debtorWallet, bal.get(s.debtorWallet) - s.units);
+      bal.set(s.creditorWallet, bal.get(s.creditorWallet) + s.units);
+      addPair(s.debtorWallet, s.creditorWallet, s.units);
+    }
+  }
+  return { bal, pair };
+}
+
+// simplify: minimal number of transfers on the net balances;
+// otherwise each pair of wallets settles its own net debt.
+export function transfers(state) {
+  const { bal, pair } = balances(state);
+  const out = [];
+  if (state.simplify) {
+    const debtors = [...bal].filter(([, u]) => u < 0).map(([w, u]) => ({ w, u: -u }));
+    const creditors = [...bal].filter(([, u]) => u > 0).map(([w, u]) => ({ w, u }));
+    const order = new Map(state.wallets.map((w, i) => [w.id, i]));
+    const byAmount = (a, b) => b.u - a.u || order.get(a.w) - order.get(b.w);
+    while (debtors.length && creditors.length) {
+      debtors.sort(byAmount);
+      creditors.sort(byAmount);
+      const d = debtors[0];
+      const c = creditors[0];
+      const u = Math.min(d.u, c.u);
+      out.push({ from: d.w, to: c.w, units: u });
+      d.u -= u;
+      c.u -= u;
+      if (!d.u) debtors.shift();
+      if (!c.u) creditors.shift();
+    }
+    return out;
+  }
+  const ids = state.wallets.map((w) => w.id);
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const [a, b] = [ids[i], ids[j]];
+      const net = (pair.get(`${a}>${b}`) ?? 0) - (pair.get(`${b}>${a}`) ?? 0);
+      if (net > 0) out.push({ from: a, to: b, units: net });
+      if (net < 0) out.push({ from: b, to: a, units: -net });
+    }
+  }
+  return out;
+}
