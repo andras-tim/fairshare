@@ -11,5 +11,11 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     { name: 'phone', use: { ...devices['Pixel 7'], channel: 'chrome' } },
   ],
-  webServer: { command: 'npm run build && npm run preview -- --port 4173 --strictPort', url: 'http://127.0.0.1:4173/', reuseExistingServer: false },
+  webServer: {
+    // The explicit host matters: `localhost` may resolve to ::1 only, e.g. on the CI runner
+    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    url: 'http://127.0.0.1:4173/',
+    reuseExistingServer: false,
+    stdout: 'pipe',
+  },
 });
