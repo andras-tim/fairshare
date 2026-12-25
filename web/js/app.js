@@ -2,6 +2,7 @@ import { buildIndex, decimalsFor, itemShares, balances, transfers, poolWallets, 
 import { emptyState, exampleState, newId, PAY_METHODS } from './state.js';
 import { encodeState, decodeState, readHash, writeHash } from './url.js';
 import { detectLang, translator, LANGS } from './i18n.js';
+import { encodeQr, qrPath } from './qr.js';
 
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
 const root = document.getElementById('app');
@@ -10,6 +11,11 @@ let state = emptyState();
 let langOverride = '';
 const PAGES = ['setup', 'items', 'result'];
 let page = 'items';
+let me = 0; // result page: show it for this wallet only
+let qrOpen = false;
+const undoStack = [];
+const redoStack = [];
+let lastUndoAt = 0;
 let lang = 'en';
 let t = translator('en');
 let encoded = ''; // the state part of the current URL
@@ -64,12 +70,13 @@ function select(k, value, options, set) {
   return h('select', { k, value: String(value), onchange: (e) => update(() => set(e.target.value)) }, kids);
 }
 
-function button(label, onclick, cls = '') {
-  return h('button', { type: 'button', class: cls, onclick }, label);
+function button(label, onclick, cls = '', disabled = false) {
+  return h('button', { type: 'button', class: cls, onclick, disabled }, label);
 }
 
-const removeBtn = (onclick, title = t('remove')) =>
-  h('button', { type: 'button', class: 'icon', title, 'aria-label': title, onclick }, '×');
+const removeBtn = (onclick, title = t('remove'), cls = 'icon') =>
+  h('button', { type: 'button', class: cls, title, 'aria-label': title, onclick }, '×');
+const removeItem = (it) => removeBtn(() => update(() => (state.items = state.items.filter((x) => x !== it))), t('remove'), 'icon rm');
 
 // ---------- formatting ----------
 
@@ -115,7 +122,24 @@ const withChoose = (opts) => [{ value: 0, label: t('choose'), disabled: true }, 
 // ---------- state changes ----------
 
 function update(fn) {
+  const before = JSON.stringify(state);
   fn();
+  if (JSON.stringify(state) !== before) {
+    // Typing in one field within a second is one undo step.
+    if (Date.now() - lastUndoAt > 1000 || !undoStack.length) undoStack.push(before);
+    if (undoStack.length > 200) undoStack.shift();
+    lastUndoAt = Date.now();
+    redoStack.length = 0;
+  }
+  scheduleSave();
+  render();
+}
+
+function undoRedo(from, to) {
+  if (!from.length) return;
+  to.push(JSON.stringify(state));
+  state = JSON.parse(from.pop());
+  lastUndoAt = 0;
   scheduleSave();
   render();
 }
@@ -157,14 +181,15 @@ async function save() {
   const s = await encodeState(state);
   if (seq !== saveSeq) return;
   encoded = s;
-  history.replaceState(null, '', writeHash({ s, lang: langOverride, view: page === 'items' ? '' : page }) || location.pathname);
+  history.replaceState(null, '', writeHash({ s, lang: langOverride, ...viewParams() }) || location.pathname);
   renderUrlInfo();
 }
 
 async function load() {
-  const { s, lang: l, view: v } = readHash(location.hash);
+  const { s, lang: l, view: v, me: m } = readHash(location.hash);
   langOverride = LANGS[l] ? l : '';
   page = PAGES.includes(v) ? v : 'items';
+  me = m;
   setLang();
   loadError = false;
   if (s && s !== encoded) {
@@ -189,8 +214,19 @@ function setLang() {
   document.title = t('appName');
 }
 
-function shareUrl() {
-  return location.origin + location.pathname + writeHash({ s: encoded, lang: '', view: page === 'items' ? '' : page });
+function viewParams(p = page, m = me) {
+  return { view: p === 'items' ? '' : p, me: p === 'result' ? m : 0 };
+}
+
+function shareUrl(p, m) {
+  return location.origin + location.pathname + writeHash({ s: encoded, lang: '', ...viewParams(p, m) });
+}
+
+async function share() {
+  await save();
+  try {
+    await navigator.share({ title: state.title || t('appName'), url: shareUrl() });
+  } catch {}
 }
 
 async function copy(textValue, msg) {
@@ -214,6 +250,7 @@ function toast(msg) {
 // ---------- views ----------
 
 function headerView() {
+  const cp = currentPage();
   return h('header', {},
     h('div', { class: 'brand' },
       h('h1', {}, t('appName')),
@@ -228,32 +265,59 @@ function headerView() {
         ),
       ),
     ),
-    h('p', { class: 'muted' }, t('tagline')),
-    h('div', { class: 'row wrap' },
+    cp === 'setup' ? h('p', { class: 'muted' }, t('tagline')) : null,
+    h('div', { class: 'row titlerow' },
       text('title', state.title, (v) => (state.title = v), { placeholder: t('titlePh'), class: 'title' }),
-      field(t('currency'), select('cur', state.cur, [...new Set([...CURRENCIES, state.cur])].map((c) => ({ value: c, label: c })), (v) => (state.cur = v)), 'inline'),
+      select('cur', state.cur, [...new Set([...CURRENCIES, state.cur])].map((c) => ({ value: c, label: c })), (v) => (state.cur = v)),
     ),
-    h('nav', { class: 'tabs' },
-      PAGES.map((p, i) => button(`${i + 1}. ${t(`tab.${p}`)}`, () => goPage(p), p === currentPage() ? 'active' : '')),
-    ),
-    h('div', { class: 'row wrap actions' },
+    h('div', { class: 'row actions' },
       button(t('copyLink'), () => save().then(() => copy(shareUrl(), t('linkCopied'))), 'primary'),
-      button(t('newSheet'), () => {
-        if (!state.wallets.length || confirm(t('confirmNew'))) update(() => (state = emptyState()));
-      }),
-      button(t('example'), () => {
-        if (!state.wallets.length || confirm(t('confirmNew'))) update(() => (state = exampleState()));
-      }),
-      h('span', { class: 'muted small', id: 'urlinfo' }),
+      navigator.share ? button(t('share'), share) : null,
+      button(t('qr'), () => {
+        qrOpen = !qrOpen;
+        save().then(render);
+      }, qrOpen ? 'active' : ''),
+      h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'icon-btn', title: t('undo'), 'aria-label': t('undo'), disabled: !undoStack.length, onclick: () => undoRedo(undoStack, redoStack) }, '↶'),
+      h('button', { type: 'button', class: 'icon-btn', title: t('redo'), 'aria-label': t('redo'), disabled: !redoStack.length, onclick: () => undoRedo(redoStack, undoStack) }, '↷'),
+    ),
+    qrOpen ? qrView() : null,
+    h('nav', { class: 'tabs' },
+      PAGES.map((p, i) => button(`${i + 1}. ${t(`tab.${p}`)}`, () => goPage(p), p === cp ? 'active' : '', !state.wallets.length && p !== 'setup')),
     ),
   );
+}
+
+function qrView() {
+  const url = shareUrl();
+  const qr = encodeQr(url, { ecl: 'L' });
+  const svgNs = 'http://www.w3.org/2000/svg';
+  let pic = h('p', { class: 'warn small' }, t('qrTooLong'));
+  if (qr) {
+    pic = document.createElementNS(svgNs, 'svg');
+    const n = qr.size + 8;
+    pic.setAttribute('viewBox', `0 0 ${n} ${n}`);
+    pic.setAttribute('class', 'qr');
+    pic.setAttribute('role', 'img');
+    pic.setAttribute('aria-label', t('qr'));
+    const bg = document.createElementNS(svgNs, 'rect');
+    bg.setAttribute('width', n);
+    bg.setAttribute('height', n);
+    bg.setAttribute('fill', '#fff');
+    const path = document.createElementNS(svgNs, 'path');
+    path.setAttribute('d', qrPath(qr));
+    path.setAttribute('fill', '#000');
+    pic.append(bg, path);
+  }
+  return h('div', { class: 'card qrbox' }, pic, h('p', { class: 'muted small' }, t('qrHelp'), ' ', h('span', { id: 'urlinfo' })));
 }
 
 // Without wallets only the setup page makes sense.
 const currentPage = () => (state.wallets.length ? page : 'setup');
 
-function goPage(p) {
+function goPage(p, m = 0) {
   page = p;
+  me = m;
   save();
   render();
   window.scrollTo(0, 0);
@@ -262,6 +326,8 @@ function goPage(p) {
 function renderUrlInfo() {
   const el = document.getElementById('urlinfo');
   if (el) el.textContent = t('urlLength', { n: shareUrl().length });
+  const undoBtn = root.querySelector('.icon-btn');
+  if (undoBtn) undoBtn.disabled = !undoStack.length;
 }
 
 function detailsView(key, summary, ...body) {
@@ -313,16 +379,24 @@ function walletView(w) {
 }
 
 function walletsView() {
+  const replace = (make) => () => {
+    if (!state.wallets.length || confirm(t('confirmNew'))) update(() => (state = make()));
+  };
   return h('section', {},
     h('h2', {}, t('wallets')),
     h('p', { class: 'muted' }, t('walletsHelp')),
     h('div', { class: 'grid' }, state.wallets.map(walletView)),
-    button(`+ ${t('addWallet')}`, () => update(addWallet)),
+    h('div', { class: 'row wrap' },
+      button(`+ ${t('addWallet')}`, () => update(addWallet), state.wallets.length ? '' : 'primary'),
+      h('span', { class: 'spacer' }),
+      button(t('example'), replace(exampleState), 'link'),
+      state.wallets.length ? button(t('newSheet'), replace(emptyState), 'link danger') : null,
+    ),
   );
 }
 
 function sharesView(item, res, idx, paidKey = (s) => s.debtor) {
-  if (res.error) return h('p', { class: 'warn small' }, t(`missing.${res.error}`));
+  if (res.error) return h('p', { class: 'warn small' }, t(`missing.${res.error}`, { amount: money(Math.abs(res.diff ?? 0)), dir: (res.diff ?? 0) > 0 ? t('missingDir') : t('overDir') }));
   const owing = res.shares.filter((s) => !s.self);
   return detailsView(`i${item.id}.shares`, t('sharesSummary', { n: owing.length, paid: owing.filter((s) => s.paid).length }),
     h('ul', { class: 'shares' },
@@ -347,13 +421,13 @@ function giftView(g, idx) {
     .map((w) => ({ group: wname(w), options: w.people.filter((p) => p.kid || p.id === g.kid).map((p) => ({ value: p.id, label: p.name || '?' })) }))
     .filter((o) => o.options.length);
   return h('div', { class: 'card item' },
-    h('div', { class: 'row wrap' },
+    removeItem(g),
+    h('div', { class: 'fields' },
       field(t('giftFor'), select(`${k}.kid`, g.kid, withChoose(kidOptions), (v) => (g.kid = Number(v)))),
-      field(t('giftWhat'), text(`${k}.name`, g.name, (v) => (g.name = v), { placeholder: t('giftWhatPh') }), 'grow'),
       field(t('price'), amount(`${k}.price`, g.price, (v) => (g.price = v))),
+      field(t('giftWhat'), text(`${k}.name`, g.name, (v) => (g.name = v), { placeholder: t('giftWhatPh') }), 'grow'),
       field(t('boughtBy'), select(`${k}.by`, g.by, [{ value: 0, label: t('kidsFamily', { name: kidWallet ? wname(idx.wallets.get(kidWallet)) : '?' }) }, ...partyOptions()], (v) => (g.by = Number(v)))),
       field(t('overage'), select(`${k}.split`, g.split ? 1 : 0, [{ value: 0, label: t('overFamily') }, { value: 1, label: t('overSplit') }], (v) => (g.split = v === '1'))),
-      removeBtn(() => update(() => (state.items = state.items.filter((x) => x !== g)))),
     ),
     res.info?.overage ? h('p', { class: 'small warn' }, t('overageNote', { amount: money(res.info.overage) }), ` (${money(res.info.budget)})`) : null,
     sharesView(g, res, idx, (s) => s.debtorWallet),
@@ -401,13 +475,15 @@ function expenseView(e, idx) {
   const k = `i${e.id}`;
   const res = itemShares(state, e, idx);
   const toggle = (id, on) => (e.among = on ? [...new Set([...e.among, id])] : e.among.filter((x) => x !== id));
+  const among = e.among.filter((p) => idx.walletOf(p));
   return h('div', { class: 'card item' },
-    h('div', { class: 'row wrap' },
+    removeItem(e),
+    h('div', { class: 'fields' },
       h('span', { class: 'tag' }, t('expense')),
-      field('', text(`${k}.name`, e.name, (v) => (e.name = v), { placeholder: t('namePh') }), 'grow'),
+      field(t('name'), text(`${k}.name`, e.name, (v) => (e.name = v), { placeholder: t('namePh') }), 'grow'),
       field(t('amount'), amount(`${k}.amount`, e.amount, (v) => (e.amount = v))),
       field(t('paidBy'), select(`${k}.by`, e.by, withChoose(partyOptions()), (v) => (e.by = Number(v)))),
-      removeBtn(() => update(() => (state.items = state.items.filter((x) => x !== e)))),
+      field(t('splitMode'), select(`${k}.mode`, e.mode, [{ value: '', label: t('modeEqual') }, { value: 'w', label: t('modeWeights') }, { value: 'x', label: t('modeExact') }], (v) => (e.mode = v))),
     ),
     h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('splitAmong')),
       h('div', { class: 'among' },
@@ -419,6 +495,20 @@ function expenseView(e, idx) {
         ),
       ),
     ),
+    e.mode && among.length
+      ? h('ul', { class: 'parts' },
+          among.map((p) => {
+            const key = e.mode === 'w' ? 'wt' : 'ex';
+            const val = e[key][p];
+            return h('li', {},
+              h('span', { class: 'grow' }, partyLabel(idx, p)),
+              e.mode === 'w'
+                ? text(`${k}.wt.${p}`, val === undefined ? '' : String(val), (v) => (v.trim() === '' ? delete e.wt[p] : (e.wt[p] = parseAmount(v))), { inputmode: 'decimal', class: 'amount', placeholder: '1' })
+                : amount(`${k}.ex.${p}`, val, (v) => (e.ex[p] = v)),
+            );
+          }),
+        )
+      : null,
     sharesView(e, res, idx),
   );
 }
@@ -427,14 +517,13 @@ function debtView(d, idx) {
   const k = `i${d.id}`;
   const res = itemShares(state, d, idx);
   return h('div', { class: 'card item' },
-    h('div', { class: 'row wrap' },
+    removeItem(d),
+    h('div', { class: 'fields' },
       h('span', { class: 'tag' }, t('debt')),
-      field('', text(`${k}.name`, d.name, (v) => (d.name = v), { placeholder: t('namePh') }), 'grow'),
-      field('', select(`${k}.from`, d.from, withChoose(partyOptions()), (v) => (d.from = Number(v)))),
-      h('span', { class: 'muted' }, t('owes')),
-      field('', select(`${k}.to`, d.to, withChoose(partyOptions()), (v) => (d.to = Number(v)))),
+      field(t('name'), text(`${k}.name`, d.name, (v) => (d.name = v), { placeholder: t('namePh') }), 'grow'),
+      field(t('debtFrom'), select(`${k}.from`, d.from, withChoose(partyOptions()), (v) => (d.from = Number(v)))),
+      field(t('debtTo'), select(`${k}.to`, d.to, withChoose(partyOptions()), (v) => (d.to = Number(v)))),
       field(t('amount'), amount(`${k}.amount`, d.amount, (v) => (d.amount = v))),
-      removeBtn(() => update(() => (state.items = state.items.filter((x) => x !== d)))),
     ),
     sharesView(d, res, idx),
   );
@@ -446,7 +535,7 @@ function itemsView(idx) {
     h('p', { class: 'muted' }, t('itemsHelp')),
     state.items.filter((it) => it.t === 'e' || it.t === 'd').map((it) => (it.t === 'e' ? expenseView(it, idx) : debtView(it, idx))),
     h('div', { class: 'row wrap' },
-      button(`+ ${t('addExpense')}`, () => update(() => state.items.push({ id: newId(state), t: 'e', name: '', paid: [], by: 0, amount: 0, among: state.wallets.map((w) => w.id) }))),
+      button(`+ ${t('addExpense')}`, () => update(() => state.items.push({ id: newId(state), t: 'e', name: '', paid: [], by: 0, amount: 0, among: state.wallets.map((w) => w.id), mode: '', wt: {}, ex: {} }))),
       button(`+ ${t('addDebt')}`, () => update(() => state.items.push({ id: newId(state), t: 'd', name: '', paid: [], from: 0, to: 0, amount: 0 }))),
     ),
   );
@@ -458,13 +547,14 @@ function paymentsView() {
     h('h2', {}, t('payments')),
     h('p', { class: 'muted' }, t('paymentsHelp')),
     pays.map((p) =>
-      h('div', { class: 'card item row wrap' },
+      h('div', { class: 'card item' },
+        removeItem(p),
+        h('div', { class: 'fields' },
         field(t('payFrom'), select(`i${p.id}.from`, p.from, withChoose(walletOptions()), (v) => (p.from = Number(v)))),
-        h('span', { class: 'muted' }, '→'),
         field(t('payTo'), select(`i${p.id}.to`, p.to, withChoose(walletOptions()), (v) => (p.to = Number(v)))),
         field(t('amount'), amount(`i${p.id}.amount`, p.amount, (v) => (p.amount = v))),
-        field('', text(`i${p.id}.name`, p.name, (v) => (p.name = v), { placeholder: t('namePh') }), 'grow'),
-        removeBtn(() => update(() => (state.items = state.items.filter((x) => x !== p)))),
+        field(t('name'), text(`i${p.id}.name`, p.name, (v) => (p.name = v), { placeholder: t('namePh') }), 'grow'),
+        ),
       ),
     ),
     button(`+ ${t('addPayment')}`, () => update(() => state.items.push({ id: newId(state), t: 'p', name: '', paid: [], from: 0, to: 0, amount: 0 })), 'link'),
@@ -516,16 +606,25 @@ function walletLines(idx, wid) {
 
 function settleView(idx) {
   const { bal } = balances(state);
-  const list = transfers(state);
+  const focus = idx.wallets.has(me) ? me : 0;
+  const list = transfers(state).filter((tr) => !focus || tr.from === focus || tr.to === focus);
   const dec = decimalsFor(state.cur);
+  const shown = focus ? [idx.wallets.get(focus)] : state.wallets;
+  if (focus) openDetails.add(`bal${focus}`);
   return h('section', { class: 'settle' },
-    h('h2', {}, t('settle')),
-    check('simplify', state.simplify, (v) => (state.simplify = v), t('simplify')),
-    state.simplify ? null : h('p', { class: 'muted small' }, t('simplifyOff')),
+    h('div', { class: 'row wrap settlehead' },
+      h('h2', { class: 'grow' }, focus ? t('settleFor', { name: wname(idx.wallets.get(focus)) }) : t('settle')),
+      field(t('showFor'), select('me', focus, [{ value: 0, label: t('everyone') }, ...walletOptions()], (v) => {
+        me = Number(v);
+        save();
+      }), 'inline'),
+    ),
+    focus ? null : check('simplify', state.simplify, (v) => (state.simplify = v), t('simplify')),
+    state.simplify || focus ? null : h('p', { class: 'muted small' }, t('simplifyOff')),
     h('h3', {}, t('balance')),
     h('p', { class: 'muted small' }, t('balanceHelp')),
     h('ul', { class: 'balances' },
-      state.wallets.map((w) => {
+      shown.map((w) => {
         const u = bal.get(w.id) ?? 0;
         const lines = walletLines(idx, w.id);
         return h('li', { class: u > 0 ? 'plus' : u < 0 ? 'minus' : '' },
@@ -533,6 +632,10 @@ function settleView(idx) {
             h('span', { class: 'sumrow' },
               h('span', { class: 'grow' }, wname(w)),
               h('span', { class: 'num' }, u ? `${u > 0 ? t('gets') : t('pays')} ${money(Math.abs(u))}` : t('even')),
+            ),
+            h('div', { class: 'row wrap' },
+              button(`🔗 ${t('walletLink')}`, () => save().then(() => copy(shareUrl('result', w.id), t('linkCopied'))), 'link small'),
+              focus ? null : button(t('onlyThis'), () => goPage('result', w.id), 'link small'),
             ),
             h('ul', { class: 'lines' },
               lines.map((l) =>
@@ -565,7 +668,10 @@ function settleView(idx) {
           }),
         )
       : h('p', { class: 'ok' }, t('allSettled')),
-    button(t('copyText'), () => copy(summaryText(idx, list), t('textCopied'))),
+    h('div', { class: 'row wrap noprint' },
+      button(t('copyText'), () => copy(summaryText(idx, list), t('textCopied'))),
+      button(t('print'), () => window.print()),
+    ),
   );
 }
 
@@ -615,4 +721,9 @@ function render() {
 }
 
 window.addEventListener('hashchange', load);
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.closest?.('input, select')) return;
+  e.preventDefault();
+  e.shiftKey ? undoRedo(redoStack, undoStack) : undoRedo(undoStack, redoStack);
+});
 load();

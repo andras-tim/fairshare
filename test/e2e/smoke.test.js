@@ -144,6 +144,28 @@ test('example, typing and the URL round trip', opts, async () => {
   assert.deepEqual(await js('return window.__errors'), []);
 });
 
+test('QR code, undo and the result of one wallet', opts, async () => {
+  const click = (text) => js(`[...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`);
+  await click('QR-kód');
+  assert.ok(await js('return document.querySelector("svg.qr path").getAttribute("d").length > 1000'));
+  await click('QR-kód');
+
+  const before = await js('return document.querySelector(".balances").innerText');
+  await js(`const el = document.querySelector('[data-k="simplify"]'); el.click();`);
+  assert.equal(await js('return document.querySelector(\'[data-k="simplify"]\').checked'), false);
+  await js('document.querySelector(\'[aria-label="Visszavonás"]\').click()');
+  assert.equal(await js('return document.querySelector(\'[data-k="simplify"]\').checked'), true);
+  assert.equal(await js('return document.querySelector(".balances").innerText'), before);
+
+  await js(`const s = document.querySelector('[data-k="me"]'); s.value = '12'; s.dispatchEvent(new Event('change'));`);
+  await sleep(400);
+  assert.ok(await js('return location.hash.includes("me=12")'));
+  assert.equal(await js('return document.querySelectorAll(".balances > li").length'), 1);
+  assert.equal(await js('return document.querySelector("h2").textContent'), 'Elszámolás: Ivan');
+  await js(`const s = document.querySelector('[data-k="me"]'); s.value = '0'; s.dispatchEvent(new Event('change'));`);
+  assert.deepEqual(await js('return window.__errors'), []);
+});
+
 test('marking every transfer paid settles everyone', opts, async () => {
   for (let i = 0; i < 10; i++) {
     const done = await js('const b = document.querySelector(".transfers button"); if (!b) return true; b.click(); return false;');

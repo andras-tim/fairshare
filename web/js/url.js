@@ -28,16 +28,17 @@ export async function decodeState(text) {
   return expand(JSON.parse(new TextDecoder().decode(json)));
 }
 
-// Hash params: s = state, lang = language override, view = result page.
+// Hash params: s = state, lang = language override, view = page, me = the wallet the result is shown for.
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#/, ''));
-  return { s: p.get('s') ?? '', lang: p.get('lang') ?? '', view: p.get('view') ?? '' };
+  return { s: p.get('s') ?? '', lang: p.get('lang') ?? '', view: p.get('view') ?? '', me: Number(p.get('me')) || 0 };
 }
 
-export function writeHash({ s, lang, view }) {
+export function writeHash({ s, lang, view, me }) {
   const p = new URLSearchParams();
   if (lang) p.set('lang', lang);
   if (view) p.set('view', view);
+  if (me) p.set('me', String(me));
   if (s) p.set('s', s);
   const text = p.toString();
   return text ? `#${text}` : '';
