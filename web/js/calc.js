@@ -24,6 +24,18 @@ export function splitEven(total, n) {
   return Array.from({ length: n }, (_, i) => base + (i < rest ? 1 : 0));
 }
 
+// Splits `total` units by integer-free weights; the largest fractional parts get the remainder.
+export function splitWeighted(total, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return weights.map(() => 0);
+  const exact = weights.map((w) => (total * w) / sum);
+  const parts = exact.map(Math.floor);
+  let rest = total - parts.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; rest > 0; k++, rest--) parts[order[k % order.length][1]]++;
+  return parts;
+}
+
 export function buildIndex(state) {
   const wallets = new Map();
   const people = new Map();
@@ -78,8 +90,15 @@ export function itemShares(state, item, idx = buildIndex(state)) {
     if (!cw) return { shares: [], error: 'party' };
     if (!among.length) return { shares: [], error: 'among' };
     if (units <= 0) return { shares: [], error: 'amount' };
-    const parts = splitEven(units, among.length);
-    return { shares: among.map((p, i) => mk(p, cw, parts[i])) };
+    if (item.mode === 'x') {
+      const parts = among.map((p) => toUnits(item.ex[p] ?? 0, dec));
+      const diff = units - parts.reduce((a, b) => a + b, 0);
+      const shares = among.map((p, i) => mk(p, cw, parts[i])).filter((s) => s.units > 0);
+      return diff ? { shares, error: 'exact', diff } : { shares };
+    }
+    const parts = item.mode === 'w' ? splitWeighted(units, among.map((p) => item.wt[p] ?? 1)) : splitEven(units, among.length);
+    if (parts.every((u) => !u)) return { shares: [], error: 'weights' };
+    return { shares: among.map((p, i) => mk(p, cw, parts[i])).filter((s) => s.units > 0) };
   }
 
   if (item.t === 'g') {

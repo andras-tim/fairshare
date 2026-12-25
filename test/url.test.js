@@ -8,6 +8,8 @@ test('state survives the URL round trip', async () => {
   s.simplify = false;
   s.cur = 'EUR';
   s.gift.per = 0;
+  s.items.push({ id: 99, t: 'e', name: '', paid: [], by: 3, amount: 10, among: [1, 6], mode: 'w', wt: { 1: 2, 6: 0 }, ex: {} });
+  s.next = 100;
   const text = await encodeState(s);
   assert.match(text, /^[A-Za-z0-9_-]+$/);
   assert.deepEqual(await decodeState(text), s);

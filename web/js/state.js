@@ -63,7 +63,12 @@ export function normalize(raw) {
     if (!id) continue;
     const base = { id, t: it.t, name: str(it.name), paid: ints(it.paid) };
     if (it.t === 'g') s.items.push({ ...base, kid: int(it.kid), by: int(it.by), price: num(it.price), split: bool(it.split) });
-    else if (it.t === 'e') s.items.push({ ...base, by: int(it.by), amount: num(it.amount), among: ints(it.among) });
+    else if (it.t === 'e') {
+      const among = ints(it.among);
+      const mode = ['w', 'x'].includes(it.mode) ? it.mode : '';
+      const pick = (o) => Object.fromEntries(among.filter((id) => o && typeof o === 'object' && o[id] !== undefined).map((id) => [id, num(o[id])]));
+      s.items.push({ ...base, by: int(it.by), amount: num(it.amount), among, mode, wt: pick(it.wt), ex: pick(it.ex) });
+    }
     else if (it.t === 'd') s.items.push({ ...base, from: int(it.from), to: int(it.to), amount: num(it.amount) });
     else if (it.t === 'p') s.items.push({ ...base, from: int(it.from), to: int(it.to), amount: num(it.amount) });
   }
@@ -83,7 +88,9 @@ export function compact(state) {
     ...(state.simplify ? {} : { simplify: 0 }),
     wallets: state.wallets.map((w) => drop({ ...w, people: w.people.map((p) => drop({ ...p, kid: p.kid ? 1 : 0 })) })),
     gift: drop({ ...state.gift, on: state.gift.on ? 1 : 0, own: state.gift.own ? 1 : 0, per: state.gift.per || 0 }),
-    items: state.items.map((it) => drop({ ...it, split: it.split ? 1 : 0 })),
+    items: state.items.map((it) =>
+      drop({ ...it, split: it.split ? 1 : 0, wt: it.wt && Object.keys(it.wt).length ? it.wt : '', ex: it.ex && Object.keys(it.ex).length ? it.ex : '' }),
+    ),
   };
 }
 

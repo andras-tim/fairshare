@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemShares, splitEven, transfers, balances } from '../web/js/calc.js';
+import { itemShares, splitEven, splitWeighted, transfers, balances } from '../web/js/calc.js';
 import { normalize, exampleState } from '../web/js/state.js';
 
 const fam = (id, name, kids = []) => ({
@@ -101,4 +101,31 @@ test('paid shares and payments reduce the balance', () => {
 test('example balances sum to zero', () => {
   const { bal } = balances(exampleState());
   assert.equal([...bal.values()].reduce((a, b) => a + b), 0);
+});
+
+test('splitWeighted keeps the total and follows the weights', () => {
+  assert.deepEqual(splitWeighted(100, [2, 1, 1]), [50, 25, 25]);
+  assert.deepEqual(splitWeighted(10, [1, 1, 1]), [4, 3, 3]);
+  assert.deepEqual(splitWeighted(10, [0, 0]), [0, 0]);
+});
+
+const two = (item) => normalize({ wallets: [fam(10, 'A', ['a1']), fam(20, 'B')], items: [{ id: 1, t: 'e', by: 11, amount: 900, among: [10, 20], ...item }] });
+
+test('weighted expense', () => {
+  const s = two({ mode: 'w', wt: { 10: 2, 20: 1 } });
+  assert.deepEqual(owed(s, s.items[0]), { 10: 'self', 20: 300 });
+});
+
+test('weights default to 1, a zero weight pays nothing', () => {
+  const s = two({ mode: 'w', wt: { 10: 0 } });
+  assert.deepEqual(owed(s, s.items[0]), { 20: 900 });
+});
+
+test('exact expense, and its mismatch', () => {
+  const s = two({ mode: 'x', ex: { 10: 400, 20: 500 } });
+  assert.deepEqual(owed(s, s.items[0]), { 10: 'self', 20: 500 });
+  const bad = two({ mode: 'x', ex: { 10: 400 } });
+  const res = itemShares(bad, bad.items[0]);
+  assert.equal(res.error, 'exact');
+  assert.equal(res.diff, 500);
 });
