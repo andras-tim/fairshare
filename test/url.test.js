@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeState, decodeState, readHash, writeHash } from '../web/js/url.js';
-import { exampleState, normalize } from '../web/js/state.js';
+import { encodeState, decodeState, readHash, writeHash } from '../src/lib/url.js';
+import { exampleState, normalize } from '../src/lib/state.js';
 
 test('state survives the URL round trip', async () => {
   const s = exampleState();

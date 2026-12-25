@@ -36,32 +36,38 @@ link, left out of a copied link).
 
 `#s=<state>`: the state as compact JSON, compressed with `deflate-raw` and base64url encoded. The part after `#` is
 never sent to the web server. A decoded state is untrusted input and is normalized field by field
-(`web/js/state.js`). Typical sizes: the built-in example is about 570 characters.
+(`src/lib/state.js`). Typical sizes: the built-in example is about 570 characters.
 
 ## Layout
 
 | path | what |
 |---|---|
-| `web/` | the static site, served as is (no build step, no dependencies) |
-| `web/js/calc.js` | shares, balances and transfers, in integer minor units |
-| `web/js/state.js` | state shape, validation, compaction, the example |
-| `web/js/url.js` | state <-> link encoding |
-| `web/js/i18n.js` | UI strings |
-| `web/js/qr.js` | QR code generator (byte mode, versions 1-40) |
-| `web/js/app.js` | the UI |
-| `test/` | unit tests (`node:test`) |
-| `test/e2e/` | browser smoke test over the Chrome DevTools protocol, no npm dependencies |
+| `index.html`, `src/main.js`, `src/App.vue` | entry point and the page frame (header, tabs) |
+| `src/components/` | Vue single-file components of the three pages and their cards |
+| `src/store.js` | app state, URL sync, undo / redo, shared helpers |
+| `src/lib/calc.js` | shares, balances and transfers, in integer minor units |
+| `src/lib/state.js` | state shape, validation, compaction, the example |
+| `src/lib/url.js` | state <-> link encoding |
+| `src/lib/i18n.js` | UI strings |
+| `src/lib/qr.js` | QR code generator (byte mode, versions 1-40) |
+| `src/app.css` | styles |
+| `test/` | unit tests of `src/lib/` (`node:test`, no dependencies) |
+| `test/e2e/` | Playwright tests, desktop and phone viewport |
 | `test/fixtures/` | QR reference hashes from libqrencode; `make-qr.mjs` regenerates them (needs `qrencode`) |
 
 ## Development
 
-Requires Node.js (see `.nvmrc`) for the tests and Python 3 or any static server for local use.
+Vue 3 with Vite, plain JavaScript. The only runtime dependency is `vue`; the dev dependencies are `vite`,
+`@vitejs/plugin-vue` and `@playwright/test`, pinned in `package-lock.json`. Requires Node.js (see `.nvmrc`) and
+Google Chrome for the browser tests (Playwright's `chrome` channel, no browser download).
 
 ```sh
+npm ci
+npm run dev         # http://localhost:5173/
 npm test            # unit tests
-npm run test:e2e    # headless Chrome; set CHROME=/path/to/chrome if it is not on PATH
-npm run serve       # http://127.0.0.1:8000/
+npm run test:e2e    # builds, serves dist/ and runs the browser tests
+npm run build       # dist/
 ```
 
-CI (`.github/workflows/ci.yml`) runs both test suites on every push and pull request, and deploys `web/` to GitHub
-Pages from `master`.
+CI (`.github/workflows/ci.yml`) runs the unit tests, the build and the browser tests on every push and pull request,
+and deploys `dist/` to GitHub Pages from `master`, in about a minute.

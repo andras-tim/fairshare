@@ -1,6 +1,6 @@
 ---
 name: commit-messages
-description: How the repo owner likes git commit messages - read this before writing OR amending any commit in this repo. Format is `<area>: <Capitalized subject>` where area is the component path (e.g. web/calc, web/ui, test/e2e, ci, AGENTS.md). Bodies are brief bullet lists (`- ...`), not prose paragraphs, because short lists scan faster. A commit that fixes a mistake from an earlier patch MUST reference that patch (short SHA + its subject). Line length: subject up to 220 chars, every other line up to 120. Never add Co-Authored-By or any attribution/sign-off trailer. Use this skill whenever you are about to commit, write a commit message, amend, reword, squash, or fix up history. Trigger on: git commit, commit message, "make a commit", "commit this", amend, reword, fixup, squash, regression fix.
+description: How the repo owner likes git commit messages - read this before writing OR amending any commit in this repo. Format is `<area>: <Capitalized subject>` where area is the component path (e.g. lib/calc, ui, test/e2e, ci, AGENTS.md). Bodies are brief bullet lists (`- ...`), not prose paragraphs, because short lists scan faster. A commit that fixes a mistake from an earlier patch MUST reference that patch (short SHA + its subject). Line length: subject up to 220 chars, every other line up to 120. Never add Co-Authored-By or any attribution/sign-off trailer. Use this skill whenever you are about to commit, write a commit message, amend, reword, squash, or fix up history. Trigger on: git commit, commit message, "make a commit", "commit this", amend, reword, fixup, squash, regression fix.
 ---
 
 # commit-messages - how the owner likes commits
@@ -11,20 +11,20 @@ Read this before writing or amending any commit message in this repo.
 
 `<area>: <Capitalized subject>`
 
-- **area** = the component being changed, as a short path: `web/calc`, `web/state`, `web/url`, `web/i18n`, `web/ui`
-  (`app.js`, `index.html`, `css/`), `test`, `test/e2e`, `ci`, `README.md`, `AGENTS.md`, `.claude/plans`.
+- **area** = the component being changed, as a short path: `lib/calc`, `lib/state`, `lib/url`, `lib/i18n`, `lib/qr`, `ui`
+  (`src/components/`, `src/App.vue`, `src/store.js`, `src/app.css`), `test`, `test/e2e`, `ci`, `README.md`, `AGENTS.md`, `.claude/plans`.
 - One area / one concern per commit. Split unrelated changes.
 - Subject may be long (up to 220 chars), but it reads as a title: one statement of what the commit brings (the
   change, or for a doc or plan commit its finding or decision), not a list. Comma-chained findings, numbers and side
   notes go into the body bullets, from line 3 (line 2 stays empty).
-  - Not: `web/calc: Gift overage, split mode, rounding fix, pairwise mode`
-  - But: `web/calc: The gift overage can be split among all families`, the rest as bullets.
+  - Not: `lib/calc: Gift overage, split mode, rounding fix, pairwise mode`
+  - But: `lib/calc: The gift overage can be split among all families`, the rest as bullets.
 
 Examples:
 
 ```
-web/calc: The gift overage can be split among all families
-web/i18n: Fix the Hungarian wording of the settle-up section
+lib/calc: The gift overage can be split among all families
+lib/i18n: Fix the Hungarian wording of the settle-up section
 test/e2e: Check the URL round trip in a Hungarian browser
 ```
 
@@ -75,9 +75,9 @@ No `Co-Authored-By`, no `Signed-off-by`, no tool attribution. Just the message.
 
 ```bash
 git commit -F - <<'EOF'
-web/calc: Split remainders go to the first wallets in order
+lib/calc: Split remainders go to the first wallets in order
 
-Fixup of 1a2b3c4 (web/calc: Gift pool shares):
+Fixup of 1a2b3c4 (lib/calc: Gift pool shares):
 
 - the remainder went to a random wallet, so the link gave different shares on reload
 - splitEven() now gives it to the first parts

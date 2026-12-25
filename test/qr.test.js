@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { encodeQr, qrPath } from '../web/js/qr.js';
+import { encodeQr, qrPath } from '../src/lib/qr.js';
 import { qrText, qrHash } from './fixtures/qr-common.mjs';
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/qr.json', import.meta.url)));

@@ -10,22 +10,28 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npm test
-      # ubuntu-latest ships Google Chrome
+      - run: npm run build
+      # Playwright drives the Google Chrome that ubuntu-latest ships, so no browser download
       - run: npm run test:e2e
-        env:
-          CHROME: google-chrome
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    needs: test
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -37,10 +43,6 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web
       - id: deploy
         uses: actions/deploy-pages@v4

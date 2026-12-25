@@ -2,7 +2,7 @@
 // Each case stores the mask qrencode chose and a hash of its modules, with the remainder modules cleared.
 
 import { execFileSync } from 'node:child_process';
-import { encodeQr } from '../../web/js/qr.js';
+import { encodeQr } from '../../src/lib/qr.js';
 import { qrText, qrHash } from './qr-common.mjs';
 
 const cases = [];

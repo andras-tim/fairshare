@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemShares, splitEven, splitWeighted, transfers, balances } from '../web/js/calc.js';
-import { normalize, exampleState } from '../web/js/state.js';
+import { itemShares, splitEven, splitWeighted, transfers, balances } from '../src/lib/calc.js';
+import { normalize, exampleState } from '../src/lib/state.js';
 
 const fam = (id, name, kids = []) => ({
   id, name, people: [{ id: id + 1, name: `${name} adult` }, ...kids.map((k, i) => ({ id: id + 2 + i, name: k, kid: true }))],

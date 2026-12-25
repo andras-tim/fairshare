@@ -2,12 +2,20 @@
   "name": "fairshare",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
+  "engines": { "node": ">=22.12" },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "test": "node --test 'test/*.test.js'",
-    "test:e2e": "node --test 'test/e2e/*.test.js'",
-    "serve": "python3 -m http.server -d web -b 127.0.0.1 8000"
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@vitejs/plugin-vue": "6.1.2",
+    "vite": "8.4.6"
   }
 }

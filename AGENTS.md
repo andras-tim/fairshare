@@ -5,31 +5,38 @@
 FairShare: a frontend-only expense and gift pool splitter whose whole state lives in the URL hash. See `README.md`
 for the concepts and the layout.
 
-- `web/` is the deployed site: plain ES modules, no build step, no runtime dependencies. Keep it so.
-- `test/` holds the unit tests, `test/e2e/` the browser smoke test.
+- Vue 3 single-file components with Vite, plain JavaScript (no TypeScript). `src/lib/` is framework-free logic,
+  `src/components/` the UI, `src/store.js` the state.
+- `test/` holds the unit tests of `src/lib/`, `test/e2e/` the Playwright tests.
 
 ## Rules
 
-- **No dependencies:** no npm packages, CDNs or external requests, neither in the site nor in the tests. The
-  Content-Security-Policy in `web/index.html` allows only `'self'`.
+- **Few dependencies:** `vue` is the only runtime dependency; dev dependencies stay few, widely used and pinned
+  to exact versions in `package-lock.json`. No CDNs or external requests: the Content-Security-Policy of the build
+  (`vite.config.js`) allows only `'self'`.
+- **Standard Vue:** state through the store and `v-model`, no hand-made DOM manipulation. `src/lib/` does not import
+  Vue, so its unit tests run without any dependency.
+- **Fast CI:** the whole pipeline stays around a minute; no browser download (Playwright uses the installed Chrome).
 - **The link format is a contract:** links in bookmarks must keep working. A change to the state shape is backward
   compatible (new fields get defaults in `normalize()`), or it bumps `v` and keeps a decoder for the old version. Never
   rename or reuse a field.
 - **Money in integer minor units** in `calc.js`; split remainders deterministically.
-- **Every UI string in `web/js/i18n.js`,** in both `en` and `hu`. English is the base; each language block is written
+- **Every UI string in `src/lib/i18n.js`,** in both `en` and `hu`. English is the base; each language block is written
   in its own language.
-- **Tests:** `calc.js` and `url.js` changes come with unit tests; a UI change keeps `npm run test:e2e` green.
+- **Tests:** `src/lib/` changes come with unit tests; a UI change keeps `npm run test:e2e` green on both the
+  desktop and the phone project.
 - **Example data stays invented:** no real names, accounts or amounts in the code, the tests or the docs.
 
 ## Running
 
 ```sh
+npm ci
 npm test
 npm run test:e2e
-npm run serve
+npm run dev
 ```
 
-All three are safe to run freely. A push to `master` deploys to GitHub Pages.
+All are safe to run freely. A push to `master` deploys to GitHub Pages.
 
 ## Commit conventions
 
