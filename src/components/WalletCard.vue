@@ -11,7 +11,7 @@ function removeWallet() {
   const n = refCount([props.wallet.id, ...props.wallet.people.map((p) => p.id)]);
   if (n) return alert(t.value('inUse', { n }));
   sheet.value.wallets = sheet.value.wallets.filter((x) => x !== props.wallet);
-  sheet.value.gift.out = sheet.value.gift.out.filter((x) => x !== props.wallet.id);
+  for (const p of sheet.value.pools) p.out = p.out.filter((x) => x !== props.wallet.id);
 }
 
 function removePerson(p) {

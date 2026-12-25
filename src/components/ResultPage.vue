@@ -22,7 +22,7 @@ function payMethods(w) {
 }
 
 function itemLabel(it) {
-  if (it.t === 'g') return `${t.value('giftWhat')}: ${idx.value.people.get(it.kid)?.name || '?'}${it.name ? ` (${it.name})` : ''}`;
+  if (it.t === 'g') return `${sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat')}: ${idx.value.people.get(it.kid)?.name || '?'}${it.name ? ` (${it.name})` : ''}`;
   if (it.t === 'p') return it.name || t.value('payment');
   return it.name || t.value(it.t === 'e' ? 'expense' : 'debt');
 }

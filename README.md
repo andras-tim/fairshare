@@ -12,13 +12,14 @@ Live: https://andras-tim.github.io/fairshare/
   preferred one.
 - **Gift pool:** every family pays a fixed amount per child into one big gift for that child, instead of everyone
   buying small gifts. With 7 families and 5000 per family, a child's gift has a budget of 6 x 5000 (the child's own
-  family does not pay into its own pool, unless that option is on).
-  - The gift is bought by the child's family by default, or by anyone else.
+  family does not pay into its own pool, unless that option is on). A sheet can have any number of pools, each with
+  its own name, amount, participating wallets and gifts; a new one starts with the settings of the last one.
+  - The gift is bought by the child's family by default, or by any other wallet.
   - Below the budget the price is split among the paying families; above it the child's family covers the overage
     by default, or it is split among all of them.
-- **Expense:** paid by one person, split among the chosen wallets or people: equally, by weights (default 1 each) or
+- **Expense:** paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
-- **Debt:** one party owes another a fixed amount.
+- **Debt:** one wallet owes another a fixed amount.
 - **Paid:** every share of an item can be ticked as paid. A **payment** records money already handed over; "Mark as
   paid" at a suggested transfer adds one.
 - **Settle up:** the balance of each wallet, and the transfers that settle them, with the receiver's payment details.
@@ -36,7 +37,9 @@ link, left out of a copied link).
 
 `#s=<state>`: the state as compact JSON, compressed with `deflate-raw` and base64url encoded. The part after `#` is
 never sent to the web server. A decoded state is untrusted input and is normalized field by field
-(`src/lib/state.js`). Typical sizes: the built-in example is about 570 characters.
+(`src/lib/state.js`). The state is `v: 2`; `v: 1` links (up to v0.2.0, one pool in `gift`) are converted when opened,
+and a person named as payer, debtor or participant becomes their wallet.
+Typical sizes: the built-in example is about 570 characters.
 
 ## Layout
 

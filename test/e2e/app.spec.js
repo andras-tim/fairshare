@@ -58,3 +58,29 @@ test('marking every transfer paid settles everyone', async ({ page }) => {
   while (await buttons.count()) await buttons.first().click();
   await expect(page.locator('.settle .ok')).toHaveText('Everyone is settled.');
 });
+
+test('a second pool, and only wallets wherever money comes from or goes to', async ({ page }) => {
+  await loadExample(page);
+  await page.getByRole('button', { name: 'Add gift pool' }).click();
+  const pools = page.locator('.pool');
+  await expect(pools).toHaveCount(2);
+  await pools.nth(1).getByLabel('Name of the pool').fill('Teachers');
+  await pools.nth(1).getByLabel('Amount per family and child').fill('1000');
+  await pools.nth(1).getByRole('button', { name: 'Add a gift for every child' }).click();
+  await expect(pools.nth(1).locator('.item')).toHaveCount(3);
+  await expect(pools.nth(0).locator('.item')).toHaveCount(3);
+  await expect(pools.nth(1).locator('summary').first()).toContainText(/3,000/);
+
+  const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
+  await expect(pools.nth(0).getByLabel('Bought by').first().locator('option')).toHaveText(["child's family (Anna & Ben)", ...wallets]);
+  await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
+  for (const label of ['Paid by', 'Who owes', 'To whom']) {
+    await expect(page.getByLabel(label).first().locator('option:not([disabled])')).toHaveText(wallets);
+  }
+
+  await pools.nth(1).getByRole('button', { name: 'Remove pool' }).click();
+  await expect(pools).toHaveCount(1);
+  await expect(page.locator('.pool .item')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.pool .item')).toHaveCount(6);
+});

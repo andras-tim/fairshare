@@ -8,9 +8,9 @@ import { itemShares } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ item: { type: Object, required: true } });
-const { sheet, idx, t, wname, partyLabel, partyOptions } = useStore();
+const { sheet, idx, t, wname, walletLabel, walletOptions } = useStore();
 const res = computed(() => itemShares(sheet.value, props.item, idx.value));
-const among = computed(() => props.item.among.filter((p) => idx.value.walletOf(p)));
+const among = computed(() => props.item.among.filter((p) => idx.value.wallets.has(p)));
 
 function weight(p, text) {
   const n = Number(String(text).replace(',', '.'));
@@ -26,7 +26,7 @@ function weight(p, text) {
       <span class="tag">{{ t('expense') }}</span>
       <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="item.name" type="text" :placeholder="t('namePh')" /></label>
       <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="item.amount" /></label>
-      <label class="field"><span class="lbl">{{ t('paidBy') }}</span><PartySelect v-model="item.by" :options="partyOptions()" /></label>
+      <label class="field"><span class="lbl">{{ t('paidBy') }}</span><PartySelect v-model="item.by" :options="walletOptions()" /></label>
       <label class="field">
         <span class="lbl">{{ t('splitMode') }}</span>
         <select v-model="item.mode">
@@ -39,17 +39,12 @@ function weight(p, text) {
     <div class="field">
       <span class="lbl">{{ t('splitAmong') }}</span>
       <div class="among">
-        <div v-for="w in sheet.wallets" :key="w.id" class="among-w">
-          <label class="check"><input v-model="item.among" type="checkbox" :value="w.id" /> <strong>{{ wname(w) }}</strong></label>
-          <template v-if="w.people.length > 1">
-            <label v-for="p in w.people" :key="p.id" class="check"><input v-model="item.among" type="checkbox" :value="p.id" /> {{ p.name || '?' }}</label>
-          </template>
-        </div>
+        <label v-for="w in sheet.wallets" :key="w.id" class="check"><input v-model="item.among" type="checkbox" :value="w.id" /> {{ wname(w) }}</label>
       </div>
     </div>
     <ul v-if="item.mode && among.length" class="parts">
       <li v-for="p in among" :key="p">
-        <span class="grow">{{ partyLabel(p) }}</span>
+        <span class="grow">{{ walletLabel(p) }}</span>
         <input
           v-if="item.mode === 'w'"
           type="text"

@@ -5,13 +5,13 @@ export const PAY_METHODS = ['cash', 'acct', 'rev', 'other'];
 
 export function emptyState() {
   return {
-    v: 1,
+    v: 2,
     title: '',
     cur: 'HUF',
     simplify: true,
     next: 1,
     wallets: [],
-    gift: { on: false, per: 5000, own: false, out: [] },
+    pools: [],
     items: [],
   };
 }
@@ -25,6 +25,28 @@ const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0
 const int = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 const ints = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => int(x)))] : []);
 const bool = (v) => v === true || v === 1;
+
+// v1 links hold one pool in `gift`; it becomes the first pool. Its gifts counted even with the pool switched off.
+const poolOf = (g) => ({ name: str(g.name), per: num(g.per), own: bool(g.own), out: ints(g.out) });
+
+// Expense participants of older links may be people: they are merged into their wallets. The shares stay the same,
+// an equal split becomes a weighted one if a wallet had several parts. A wallet is paid if all its parts were.
+function mergeAmong(it, walletOf) {
+  const parts = it.among.map((p) => [p, walletOf(p)]).filter(([, w]) => w);
+  if (parts.every(([p, w]) => p === w)) return it;
+  const among = [...new Set(parts.map(([, w]) => w))];
+  const of = (w) => parts.filter(([, x]) => x === w).map(([p]) => p);
+  const sum = (o, dflt) => Object.fromEntries(among.map((w) => [w, of(w).reduce((a, p) => a + (o[p] ?? dflt), 0)]));
+  const mode = it.mode || (among.length < parts.length ? 'w' : '');
+  return {
+    ...it,
+    among,
+    mode,
+    paid: among.filter((w) => of(w).every((p) => it.paid.includes(p))),
+    wt: mode === 'w' ? sum(it.wt, 1) : {},
+    ex: mode === 'x' ? sum(it.ex, 0) : {},
+  };
+}
 
 export function normalize(raw) {
   const s = emptyState();
@@ -55,24 +77,41 @@ export function normalize(raw) {
     });
   }
 
-  const g = raw.gift ?? {};
-  s.gift = { on: bool(g.on), per: num(g.per ?? 5000), own: bool(g.own), out: ints(g.out) };
+  for (const p of Array.isArray(raw.pools) ? raw.pools : []) {
+    const id = uniq(p?.id);
+    if (id) s.pools.push({ id, ...poolOf(p) });
+  }
+  const legacy = !Array.isArray(raw.pools);
+  const poolIds = new Set(s.pools.map((p) => p.id));
+  // Money moves between wallets only; older links may name a person of the wallet.
+  const walletOf = (id) => s.wallets.find((w) => w.id === id || w.people.some((p) => p.id === id))?.id ?? 0;
 
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
     const id = uniq(it?.id);
     if (!id) continue;
     const base = { id, t: it.t, name: str(it.name), paid: ints(it.paid) };
-    if (it.t === 'g') s.items.push({ ...base, kid: int(it.kid), by: int(it.by), price: num(it.price), split: bool(it.split) });
-    else if (it.t === 'e') {
+    if (it.t === 'g') {
+      if (!legacy && !poolIds.has(it.pool)) continue;
+      s.items.push({ ...base, pool: legacy ? 0 : it.pool, kid: int(it.kid), by: walletOf(it.by), price: num(it.price), split: bool(it.split) });
+    } else if (it.t === 'e') {
       const among = ints(it.among);
       const mode = ['w', 'x'].includes(it.mode) ? it.mode : '';
       const pick = (o) => Object.fromEntries(among.filter((id) => o && typeof o === 'object' && o[id] !== undefined).map((id) => [id, num(o[id])]));
-      s.items.push({ ...base, by: int(it.by), amount: num(it.amount), among, mode, wt: pick(it.wt), ex: pick(it.ex) });
+      s.items.push(mergeAmong({ ...base, by: walletOf(it.by), amount: num(it.amount), among, mode, wt: pick(it.wt), ex: pick(it.ex) }, walletOf));
+    } else if (it.t === 'd' || it.t === 'p') {
+      const from = walletOf(it.from);
+      s.items.push({ ...base, paid: from && base.paid.includes(it.from) ? [from] : [], from, to: walletOf(it.to), amount: num(it.amount) });
     }
-    else if (it.t === 'd') s.items.push({ ...base, from: int(it.from), to: int(it.to), amount: num(it.amount) });
-    else if (it.t === 'p') s.items.push({ ...base, from: int(it.from), to: int(it.to), amount: num(it.amount) });
   }
   s.next = Math.max(int(raw.next), Math.max(0, ...seen) + 1);
+  if (legacy) {
+    const gifts = s.items.filter((it) => it.t === 'g');
+    if (gifts.length || bool(raw.gift?.on)) {
+      const id = newId(s);
+      s.pools.push({ id, ...poolOf({ per: 5000, ...raw.gift }) });
+      for (const g of gifts) g.pool = id;
+    }
+  }
   return s;
 }
 
@@ -87,14 +126,14 @@ export function compact(state) {
     ...(state.cur !== 'HUF' ? { cur: state.cur } : {}),
     ...(state.simplify ? {} : { simplify: 0 }),
     wallets: state.wallets.map((w) => drop({ ...w, people: w.people.map((p) => drop({ ...p, kid: p.kid ? 1 : 0 })) })),
-    gift: drop({ ...state.gift, on: state.gift.on ? 1 : 0, own: state.gift.own ? 1 : 0, per: state.gift.per || 0 }),
+    pools: state.pools.map((p) => drop({ ...p, own: p.own ? 1 : 0 })),
     items: state.items.map((it) =>
       drop({ ...it, split: it.split ? 1 : 0, wt: it.wt && Object.keys(it.wt).length ? it.wt : '', ex: it.ex && Object.keys(it.ex).length ? it.ex : '' }),
     ),
   };
 }
 
-// Restores the fields compact() dropped.
+// Restores what a v1 link dropped: a pool amount of 0.
 export function expand(raw) {
   if (raw && typeof raw === 'object' && raw.gift && raw.gift.per === undefined) raw.gift.per = 0;
   return normalize(raw);
@@ -110,13 +149,13 @@ export function exampleState() {
       { id: 10, name: 'Grandma Helen', people: [{ id: 11, name: 'Helen' }], acct: '44444444-55555555-66666666' },
       { id: 12, name: 'Ivan', people: [{ id: 13, name: 'Ivan' }], rev: '@ivan' },
     ],
-    gift: { on: true, per: 5000, own: false },
+    pools: [{ id: 19, name: 'Children', per: 5000 }],
     items: [
-      { id: 14, t: 'g', kid: 4, name: 'Bike', price: 15000 },
-      { id: 15, t: 'g', kid: 5, name: 'LEGO set', price: 21000 },
-      { id: 16, t: 'g', kid: 9, name: 'Telescope', price: 18000, by: 11, split: 1 },
-      { id: 17, t: 'e', name: 'Dinner', by: 3, amount: 24000, among: [1, 6, 10, 12] },
-      { id: 18, t: 'd', name: 'Concert ticket', from: 13, to: 7, amount: 8000 },
+      { id: 14, t: 'g', pool: 19, kid: 4, name: 'Bike', price: 15000 },
+      { id: 15, t: 'g', pool: 19, kid: 5, name: 'LEGO set', price: 21000 },
+      { id: 16, t: 'g', pool: 19, kid: 9, name: 'Telescope', price: 18000, by: 10, split: 1 },
+      { id: 17, t: 'e', name: 'Dinner', by: 1, amount: 24000, among: [1, 6, 10, 12] },
+      { id: 18, t: 'd', name: 'Concert ticket', from: 12, to: 6, amount: 8000 },
     ],
   });
 }

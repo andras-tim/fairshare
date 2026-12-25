@@ -49,13 +49,12 @@ export function buildIndex(state) {
   }
   // A party is a wallet id or a person id; both resolve to a wallet.
   const walletOf = (party) => (wallets.has(party) ? party : walletOfPerson.get(party));
-  const partyName = (party) => wallets.get(party)?.name ?? people.get(party)?.name ?? '?';
-  return { wallets, people, walletOf, partyName };
+  return { wallets, people, walletOf };
 }
 
-// Wallets that take part in the gift pool.
-export function poolWallets(state) {
-  const out = new Set(state.gift.out);
+// Wallets that take part in a gift pool.
+export function poolWallets(state, pool) {
+  const out = new Set(pool.out);
   return state.wallets.filter((w) => !out.has(w.id)).map((w) => w.id);
 }
 
@@ -107,8 +106,10 @@ export function itemShares(state, item, idx = buildIndex(state)) {
     const buyerWallet = item.by ? idx.walletOf(item.by) : kidWallet;
     if (!buyerWallet) return { shares: [], error: 'party' };
     const price = toUnits(item.price, dec);
-    const per = toUnits(state.gift.per, dec);
-    const contributors = poolWallets(state).filter((w) => state.gift.own || w !== kidWallet);
+    const pool = state.pools.find((p) => p.id === item.pool);
+    if (!pool) return { shares: [], error: 'pool' };
+    const per = toUnits(pool.per, dec);
+    const contributors = poolWallets(state, pool).filter((w) => pool.own || w !== kidWallet);
     const n = contributors.length;
     const budget = per * n;
     const info = { kidWallet, buyerWallet, budget, price, overage: Math.max(0, price - budget), n };

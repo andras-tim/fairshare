@@ -94,8 +94,8 @@ test('paid shares and payments reduce the balance', () => {
     ],
   });
   assert.deepEqual(transfers(s), [{ from: 20, to: 10, units: 150 }]);
-  s.items[0].paid = [21];
-  assert.deepEqual(transfers(s), [{ from: 20, to: 10, units: 50 }]);
+  s.items[0].paid = [20];
+  assert.deepEqual(transfers(s), [{ from: 10, to: 20, units: 50 }]);
 });
 
 test('example balances sum to zero', () => {
@@ -128,4 +128,36 @@ test('exact expense, and its mismatch', () => {
   const res = itemShares(bad, bad.items[0]);
   assert.equal(res.error, 'exact');
   assert.equal(res.diff, 500);
+});
+
+test('each gift follows the rules of its own pool', () => {
+  const s = normalize({
+    wallets: [fam(10, 'A', ['a1']), fam(20, 'B'), fam(30, 'C')],
+    pools: [{ id: 1, per: 5000 }, { id: 2, per: 1000, out: [30] }],
+    items: [{ id: 3, t: 'g', pool: 1, kid: 12, price: 10000 }, { id: 4, t: 'g', pool: 2, kid: 12, price: 1000 }, { id: 5, t: 'g', pool: 9, kid: 12, price: 1 }],
+  });
+  assert.equal(s.items.length, 2, 'a gift of an unknown pool is dropped');
+  assert.deepEqual(owed(s, s.items[0]), { 20: 5000, 30: 5000 });
+  assert.deepEqual(owed(s, s.items[1]), { 20: 1000 });
+});
+
+test('people named by older links become their wallets, with the same shares', () => {
+  const s = normalize({
+    wallets: [fam(10, 'A', ['a1']), fam(20, 'B', ['b1']), fam(30, 'C')],
+    items: [
+      { id: 1, t: 'e', by: 11, amount: 900, among: [30, 21, 22], paid: [21, 22] },
+      { id: 2, t: 'e', by: 10, amount: 900, among: [11, 21, 22], paid: [21], mode: 'x', ex: { 11: 200, 21: 300, 22: 400 } },
+      { id: 3, t: 'e', by: 10, amount: 900, among: [11, 21, 22], mode: 'w', wt: { 22: 4 } },
+      { id: 4, t: 'd', from: 21, to: 31, amount: 100, paid: [21] },
+      { id: 5, t: 'e', by: 31, amount: 900, among: [11, 21] },
+    ],
+  });
+  const [equal, exact, weighted, debt, plain] = s.items;
+  assert.deepEqual([equal.by, equal.among, equal.paid], [10, [30, 20], [20]]);
+  assert.deepEqual(owed(s, equal), { 30: 300, 20: 600 });
+  assert.deepEqual(owed(s, exact), { 10: 'self', 20: 700 });
+  assert.deepEqual(exact.paid, [], 'partly paid stays open');
+  assert.deepEqual(owed(s, weighted), { 10: 'self', 20: 750 });
+  assert.deepEqual([debt.from, debt.to, debt.paid], [20, 30, [20]]);
+  assert.deepEqual([plain.mode, plain.among], ['', [10, 20]]);
 });

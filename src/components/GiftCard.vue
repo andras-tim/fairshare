@@ -8,7 +8,7 @@ import { itemShares } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ item: { type: Object, required: true } });
-const { sheet, idx, t, money, wname, partyOptions } = useStore();
+const { sheet, idx, t, money, wname, walletOptions } = useStore();
 const res = computed(() => itemShares(sheet.value, props.item, idx.value));
 const kidOptions = computed(() =>
   sheet.value.wallets
@@ -17,7 +17,7 @@ const kidOptions = computed(() =>
 );
 const buyerOptions = computed(() => {
   const kw = idx.value.walletOf(props.item.kid);
-  return [{ value: 0, label: t.value('kidsFamily', { name: kw ? wname(idx.value.wallets.get(kw)) : '?' }) }, ...partyOptions()];
+  return [{ value: 0, label: t.value('kidsFamily', { name: kw ? wname(idx.value.wallets.get(kw)) : '?' }) }, ...walletOptions()];
 });
 </script>
 
@@ -38,6 +38,6 @@ const buyerOptions = computed(() => {
       </label>
     </div>
     <p v-if="res.info?.overage" class="small warn">{{ t('overageNote', { amount: money(res.info.overage) }) }} ({{ money(res.info.budget) }})</p>
-    <SharesList :item="item" :res="res" by-wallet />
+    <SharesList :item="item" :res="res" />
   </div>
 </template>

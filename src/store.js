@@ -154,21 +154,7 @@ function wname(w) {
   return w?.name || w?.people.map((p) => p.name).filter(Boolean).join(', ') || `#${w?.id}`;
 }
 
-function partyLabel(id) {
-  const i = idx.value;
-  if (i.wallets.has(id)) return wname(i.wallets.get(id));
-  return i.people.get(id)?.name || '?';
-}
-
-function partyOptions(withWallets = true) {
-  return sheet.value.wallets.map((w) => ({
-    group: wname(w),
-    options: [
-      ...(withWallets ? [{ value: w.id, label: t.value('wholeWallet', { name: wname(w) }) }] : []),
-      ...w.people.map((p) => ({ value: p.id, label: p.name || '?' })),
-    ],
-  }));
-}
+const walletLabel = (id) => wname(idx.value.wallets.get(id));
 
 const walletOptions = () => sheet.value.wallets.map((w) => ({ value: w.id, label: wname(w) }));
 
@@ -185,6 +171,13 @@ function removeItem(item) {
   sheet.value.items = sheet.value.items.filter((x) => x !== item);
 }
 
+function removePool(pool) {
+  const n = sheet.value.items.filter((it) => it.t === 'g' && it.pool === pool.id).length;
+  if (n && !confirm(t.value('confirmRemovePool', { n }))) return;
+  sheet.value.items = sheet.value.items.filter((it) => it.pool !== pool.id);
+  sheet.value.pools = sheet.value.pools.filter((p) => p !== pool);
+}
+
 const add = {
   wallet() {
     const s = sheet.value;
@@ -195,13 +188,19 @@ const add = {
   person(w) {
     w.people.push({ id: newId(sheet.value), name: '', kid: false });
   },
-  gift(kid = 0) {
+  // A new pool starts with the settings of the last one.
+  pool() {
     const s = sheet.value;
-    s.items.push({ id: newId(s), t: 'g', name: '', paid: [], kid, by: 0, price: 0, split: false });
+    const last = s.pools.at(-1);
+    s.pools.push({ id: newId(s), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])] });
   },
-  kidGifts() {
-    const have = new Set(sheet.value.items.filter((it) => it.t === 'g').map((it) => it.kid));
-    for (const w of sheet.value.wallets) for (const p of w.people) if (p.kid && !have.has(p.id)) add.gift(p.id);
+  gift(pool, kid = 0) {
+    const s = sheet.value;
+    s.items.push({ id: newId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, split: false });
+  },
+  kidGifts(pool) {
+    const have = new Set(sheet.value.items.filter((it) => it.t === 'g' && it.pool === pool.id).map((it) => it.kid));
+    for (const w of sheet.value.wallets) for (const p of w.people) if (p.kid && !have.has(p.id)) add.gift(pool, p.id);
   },
   expense() {
     const s = sheet.value;
@@ -225,7 +224,7 @@ export function useStore() {
   return {
     sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
     undo, redo, save, load, shareUrl, copy, toast, goPage,
-    money, moneyOf, wname, partyLabel, partyOptions, walletOptions, refCount, togglePaid, removeItem, add,
+    money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, add,
     replaceSheet, exampleState, emptyState,
   };
 }

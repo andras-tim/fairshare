@@ -6,11 +6,9 @@ import { useStore } from '../store.js';
 const props = defineProps({
   item: { type: Object, required: true },
   res: { type: Object, required: true },
-  byWallet: { type: Boolean, default: false }, // gifts: the paid key is the debtor wallet
 });
-const { t, money, partyLabel, togglePaid } = useStore();
+const { t, money, walletLabel, togglePaid } = useStore();
 const owing = computed(() => props.res.shares.filter((s) => !s.self));
-const key = (s) => (props.byWallet ? s.debtorWallet : s.debtor);
 const error = computed(() => {
   const r = props.res;
   if (!r.error) return '';
@@ -25,11 +23,11 @@ const error = computed(() => {
     <summary>{{ t('sharesSummary', { n: owing.length, paid: owing.filter((s) => s.paid).length }) }}</summary>
     <ul class="shares">
       <li v-for="s in res.shares" :key="s.debtor" :class="{ self: s.self, done: s.paid }">
-        <span class="grow">{{ partyLabel(s.debtor) }} → {{ partyLabel(s.creditorWallet) }}</span>
+        <span class="grow">{{ walletLabel(s.debtor) }} → {{ walletLabel(s.creditorWallet) }}</span>
         <span class="num">{{ money(s.units) }}</span>
         <span v-if="s.self" class="muted small tag">{{ t('own') }}</span>
         <label v-else class="check">
-          <input type="checkbox" :checked="s.paid" @change="togglePaid(item, key(s), $event.target.checked)" />
+          <input type="checkbox" :checked="s.paid" @change="togglePaid(item, s.debtor, $event.target.checked)" />
           {{ t('paid') }}
         </label>
       </li>
