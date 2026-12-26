@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemShares, splitEven, splitWeighted, transfers, balances } from '../src/lib/calc.js';
+import { itemShares, splitEven, splitWeighted, transfers, balances, receipts } from '../src/lib/calc.js';
 import { normalize, compact, exampleState } from '../src/lib/state.js';
 
 const fam = (id, name, kids = []) => ({
@@ -201,4 +201,60 @@ test('a gift for somebody outside the wallets needs a buyer, and everyone shares
   });
   assert.equal(itemShares(s, s.items[0]).error, 'kid');
   assert.deepEqual(owed(s, s.items[1]), { 10: 'self', 20: 1500 });
+});
+
+test('the lines and moves of a receipt add up to its transfer', () => {
+  const s = normalize(exampleState());
+  const w = s.wallets.map((x) => x.id);
+  s.items.push(
+    { id: 9001, t: 'e', name: 'x', by: w[0], amount: 10001, among: w, paid: [w[1]], mode: '', wt: {}, ex: {} },
+    { id: 9002, t: 'd', name: 'y', from: w[0], to: w[1], amount: 777, paid: [] },
+    { id: 9003, t: 'p', name: '', from: w[1], to: w[0], amount: 500, paid: [] },
+  );
+  for (const simplify of [true, false]) {
+    s.simplify = simplify;
+    const list = receipts(s);
+    assert.ok(list.length);
+    assert.deepEqual(list.length, transfers(s).length);
+    const at = list.map((r) => w.indexOf(r.from) * 100 + w.indexOf(r.to));
+    assert.deepEqual(at, [...at].sort((a, b) => a - b)); // by payer, then by receiver
+    for (const r of list) assert.equal([...r.lines, ...r.moves].reduce((n, l) => n + l.units, 0), r.total);
+  }
+});
+
+test('receipts tell how much of a merged transfer was owed to others', () => {
+  const s = normalize({ ...pool([]), pools: [], items: [
+    { id: 1, t: 'd', from: 10, to: 20, amount: 1000 },
+    { id: 2, t: 'd', from: 20, to: 30, amount: 1000 },
+    { id: 3, t: 'd', from: 10, to: 30, amount: 400 },
+  ] });
+  const [r, ...rest] = receipts({ ...s, simplify: true });
+  assert.equal(rest.length, 0);
+  assert.deepEqual([r.from, r.to, r.total], [10, 30, 1400]);
+  assert.deepEqual(r.moves, [{ kind: 'in', wallet: 20, units: 1000 }]);
+});
+
+const mixed = () => {
+  const debts = [[20, 10, 17], [40, 10, 16], [50, 10, 15], [60, 10, 10], [70, 10, 18], [40, 30, 10], [50, 30, 10], [60, 30, 10], [70, 30, 10]];
+  return { ...normalize({ ...pool([]), pools: [], items: debts.map(([from, to, amount], i) => ({ id: i + 1, t: 'd', from, to, amount })) }), simplify: true };
+};
+
+test('merged transfers: who owes nothing to a receiver is not sent there when another payer can be', () => {
+  const s = mixed();
+  const list = transfers(s);
+  assert.equal(list.length, 6);
+  assert.deepEqual(list.filter((tr) => tr.from === 20), [{ from: 20, to: 10, units: 17 }]);
+  const sums = new Map();
+  for (const tr of list) sums.set(tr.from, (sums.get(tr.from) ?? 0) - tr.units), sums.set(tr.to, (sums.get(tr.to) ?? 0) + tr.units);
+  for (const [w, u] of balances(s).bal) assert.equal(sums.get(w) ?? 0, u); // everyone still pays and gets the same
+});
+
+test('merged transfers: a payment leaves the transfers of the others as they were', () => {
+  const s = mixed();
+  const plan = transfers(s);
+  assert.ok(plan.length > 3);
+  for (const tr of plan) {
+    const paid = { ...s, items: [...s.items, { id: 9999, t: 'p', from: tr.from, to: tr.to, amount: tr.units }] };
+    assert.deepEqual(transfers(paid), plan.filter((x) => x !== tr));
+  }
 });

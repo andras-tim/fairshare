@@ -173,30 +173,95 @@ export function balances(state) {
   return { bal, pair };
 }
 
+// What `from` owes to `to`, after what goes the other way.
+const owedTo = (pair, from, to) => Math.max(0, (pair.get(`${from}>${to}`) ?? 0) - (pair.get(`${to}>${from}`) ?? 0));
+
+// The largest debt goes to the largest claim, again and again.
+function largestFirst(by, to) {
+  const out = [];
+  const [d, c] = [by, to].map((l) => l.map((x, i) => ({ ...x, i })));
+  const largest = (a, b) => b.u - a.u || a.i - b.i;
+  while (d.sort(largest)[0]?.u && c.sort(largest)[0]?.u) {
+    const units = Math.min(d[0].u, c[0].u);
+    out.push({ from: d[0].w, to: c[0].w, units });
+    d[0].u -= units;
+    c[0].u -= units;
+  }
+  return out;
+}
+
+// Few transfers, and among the equally few the ones where the least money goes to somebody else than the one it is owed to.
+// Filling the receivers from the payers in a given order never needs more than wallets - 1 transfers; better orders are
+// searched by swapping two wallets as long as that helps.
+function mergedPlan({ bal, pair }) {
+  const by = [...bal].filter(([, u]) => u < 0).map(([w, u]) => ({ w, u: -u }));
+  const to = [...bal].filter(([, u]) => u > 0).map(([w, u]) => ({ w, u }));
+  const largest = (a, b) => b.u - a.u; // equal ones stay in the order of the wallets
+  const fill = (from, into) => {
+    const out = [];
+    let [i, j, d, c] = [0, 0, from[0]?.u, into[0]?.u];
+    while (i < from.length && j < into.length) {
+      const units = Math.min(d, c);
+      out.push({ from: from[i].w, to: into[j].w, units });
+      if (!(d -= units)) d = from[++i]?.u;
+      if (!(c -= units)) c = into[++j]?.u;
+    }
+    return out;
+  };
+  const cost = (list) => {
+    const direct = list.map((tr) => owedTo(pair, tr.from, tr.to));
+    return [list.length, list.reduce((n, tr, k) => n + Math.max(0, tr.units - direct[k]), 0), direct.filter((u) => !u).length];
+  };
+  const less = (a, b) => (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) < 0;
+
+  const lists = [by.sort(largest), to.sort(largest)];
+  let best = fill(...lists);
+  let bestCost = cost(best);
+  const simple = largestFirst(by, to);
+  if (less(cost(simple), bestCost)) [best, bestCost] = [simple, cost(simple)];
+  for (let better = true; better; ) {
+    better = false;
+    for (const l of lists) {
+      for (let i = 0; i < l.length; i++) {
+        for (let j = i + 1; j < l.length; j++) {
+          [l[i], l[j]] = [l[j], l[i]];
+          const next = fill(...lists);
+          const nextCost = cost(next);
+          if (less(nextCost, bestCost)) [best, bestCost, better] = [next, nextCost, true];
+          else [l[i], l[j]] = [l[j], l[i]];
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// The plan is made without the payments that follow it, and those are only taken off: when somebody pays, the transfers of
+// the others stay as they were shared. A payment that is not in the plan (e.g. an advance) counts before planning.
+function mergedTransfers(state) {
+  const dec = decimalsFor(state.cur);
+  const isPayment = (it) => it.t === 'p';
+  let later = state.items.filter(isPayment);
+  for (;;) {
+    const plan = mergedPlan(balances({ ...state, items: state.items.filter((it) => !later.includes(it)) }));
+    const off = later.find((it) => {
+      const units = toUnits(it.amount, dec);
+      const tr = plan.find((x) => x.from === it.from && x.to === it.to);
+      if (tr && units > 0 && units <= tr.units) tr.units -= units;
+      else return true;
+      return false;
+    });
+    if (!off) return plan.filter((tr) => tr.units);
+    later = later.filter((it) => it !== off);
+  }
+}
+
 // simplify: minimal number of transfers on the net balances;
 // otherwise each pair of wallets settles its own net debt.
 export function transfers(state) {
-  const { bal, pair } = balances(state);
+  if (state.simplify) return mergedTransfers(state);
+  const { pair } = balances(state);
   const out = [];
-  if (state.simplify) {
-    const debtors = [...bal].filter(([, u]) => u < 0).map(([w, u]) => ({ w, u: -u }));
-    const creditors = [...bal].filter(([, u]) => u > 0).map(([w, u]) => ({ w, u }));
-    const order = new Map(state.wallets.map((w, i) => [w.id, i]));
-    const byAmount = (a, b) => b.u - a.u || order.get(a.w) - order.get(b.w);
-    while (debtors.length && creditors.length) {
-      debtors.sort(byAmount);
-      creditors.sort(byAmount);
-      const d = debtors[0];
-      const c = creditors[0];
-      const u = Math.min(d.u, c.u);
-      out.push({ from: d.w, to: c.w, units: u });
-      d.u -= u;
-      c.u -= u;
-      if (!d.u) debtors.shift();
-      if (!c.u) creditors.shift();
-    }
-    return out;
-  }
   const ids = state.wallets.map((w) => w.id);
   for (let i = 0; i < ids.length; i++) {
     for (let j = i + 1; j < ids.length; j++) {
@@ -207,4 +272,68 @@ export function transfers(state) {
     }
   }
   return out;
+}
+
+// What merging changes at one payer, by receiver: 'in' comes over from a wallet that is owed the money but does not get it from
+// the payer, 'out' goes over to another receiver, 'off' is taken off because that wallet owes it to the payer.
+// What the payer owes to a receiver and these add up to the transfer.
+function movesOf(state, pair, from, trs) {
+  const paid = new Map(trs.map((tr) => [tr.to, tr.units]));
+  const moves = new Map(state.wallets.map((w) => [w.id, []]));
+  const over = [];
+  const under = [];
+  for (const { id: w } of state.wallets) {
+    if (w === from) continue;
+    const diff = (paid.get(w) ?? 0) - (pair.get(`${from}>${w}`) ?? 0) + (pair.get(`${w}>${from}`) ?? 0);
+    if (diff > 0) over.push({ w, u: diff });
+    if (diff < 0) under.push({ w, u: -diff });
+  }
+  over.sort((a, b) => paid.has(a.w) - paid.has(b.w));
+  for (const o of over) {
+    for (const u of under) {
+      const units = Math.min(o.u, u.u);
+      if (!units) continue;
+      o.u -= units;
+      u.u -= units;
+      moves.get(o.w).push({ kind: 'in', wallet: u.w, units });
+      moves.get(u.w).push({ kind: paid.has(o.w) ? 'out' : 'off', wallet: o.w, units: -units });
+    }
+  }
+  return moves;
+}
+
+// One receipt per transfer: { from, to, total, lines, moves }. The lines are the items between the two wallets; they and the
+// moves (see movesOf, only with `simplify`) add up to the total.
+// line: { item, kind, units }; units > 0 is to be paid, < 0 is taken off.
+// kind: 'owe' = its part of what the receiver paid, 'due' = the receiver's part in what it paid, 'sent' / 'got' = a payment.
+export function receipts(state) {
+  const idx = buildIndex(state);
+  const dec = decimalsFor(state.cur);
+  const { pair } = balances(state);
+  const all = transfers(state);
+  const out = all.map(({ from, to, units }) => {
+    const lines = [];
+    for (const item of state.items) {
+      const add = (kind, u) => {
+        const line = lines.find((l) => l.item === item && l.kind === kind);
+        if (line) line.units += u;
+        else lines.push({ item, kind, units: u });
+      };
+      if (item.t === 'p') {
+        const u = toUnits(item.amount, dec);
+        if (u > 0 && item.from === from && item.to === to) add('sent', -u);
+        if (u > 0 && item.from === to && item.to === from) add('got', u);
+        continue;
+      }
+      for (const s of itemShares(state, item, idx).shares) {
+        if (s.self || s.paid) continue;
+        if (s.debtorWallet === from && s.creditorWallet === to) add('owe', s.units);
+        if (s.creditorWallet === from && s.debtorWallet === to) add('due', -s.units);
+      }
+    }
+    return { from, to, total: units, lines, moves: state.simplify ? movesOf(state, pair, from, all.filter((tr) => tr.from === from)).get(to) : [] };
+  });
+  // In the order of the wallets: by payer, then by receiver.
+  const order = new Map(state.wallets.map((w, i) => [w.id, i]));
+  return out.sort((a, b) => order.get(a.from) - order.get(b.from) || order.get(a.to) - order.get(b.to));
 }
