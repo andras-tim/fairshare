@@ -30,6 +30,45 @@ for the concepts and the layout.
   desktop and the phone project.
 - **Example data stays invented:** no real names, accounts or amounts in the code, the tests or the docs.
 
+## Names: page, code, link
+
+The words on the page changed over time, the names in the code and in the link format did not (they are the contract):
+
+| on the page (en / hu) | code and link | note |
+|---|---|---|
+| wallet / pénztárca | `wallets` | the only source and target of money; people only make up a wallet |
+| collection / gyűjtés | `pools` | `mode`: `''` = fixed amount per wallet (`per`), `'p'` = the price split equally |
+| wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
+| recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
+| bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |
+| gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | |
+
+The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
+or that gifts are for children.
+
+## Adding a field to the state
+
+1. `normalize()` in `src/lib/state.js`: default and validation. `compact()` drops empty values (`''`, `0`, `false`, `[]`),
+   so the default must be the empty value, or the link loses the setting.
+2. The place that creates the object (`add` in `src/store.js`) sets it too: the shared sheets are compared by value.
+3. A field that refers to a wallet or a person goes into `refCount()` (or is cleaned up when that is removed).
+4. The round trip test in `test/url.test.js` gets a value of the new field.
+
+## Pitfalls
+
+- **Test from an empty sheet too,** not only from the example: a broken "Add person" button stayed unnoticed until a
+  test built a sheet from nothing.
+- **Undo:** every change of `sheet` is recorded by a watcher. Replace the whole sheet only through `restore()` or
+  `openSheet()`; typing counts as one step only while the `input` event is being handled.
+- **Another sheet** is opened with a new history entry (`openSheet()`), so the previous one stays one step back. No
+  confirmation dialog for it.
+- **e2e ports:** the tests start their own servers on 4173 and 8787, and fail at once if one is taken (e.g. by a
+  `vite preview` left running). Use other ports for a manual preview.
+- **e2e selectors:** `getByLabel(..., { exact: true })` does not find a `<select>` inside its `<label>`, because the
+  options are part of the label text. The settings of a pool and its gifts share labels ("Bought by"), so scope to `.item`.
+- **Preview host:** always `--host 127.0.0.1`; `localhost` may be IPv6 only, e.g. on the CI runner.
+- **Rounding:** the parts of a split add up to the total exactly, so equal parts can differ by one unit.
+
 ## Running
 
 ```sh
@@ -38,6 +77,8 @@ npm test
 npm run test:e2e
 npm run dev
 ```
+
+To try the shared sheets locally, start the store and point the page at it (see `README.md`, Development).
 
 All are safe to run freely. A push to `master` deploys to GitHub Pages, and the worker to
 Cloudflare once the repo variable `SHARE_API` is set.

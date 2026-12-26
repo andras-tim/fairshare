@@ -105,7 +105,7 @@ and deploys `dist/` to GitHub Pages from `master`, in about a minute.
 
 ### Enabling the shared sheets
 
-Without the repo variable `SHARE_API` the page has no "Edit together" button and CI does not touch Cloudflare. CI needs:
+Without the repo variable `SHARE_API` the "Share" panel offers only a copy, and CI does not touch Cloudflare. CI needs:
 
 - secrets `CLOUDFLARE_API_TOKEN` (from the "Edit Cloudflare Workers" policy, limited to the one account) and
   `CLOUDFLARE_ACCOUNT_ID`;
