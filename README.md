@@ -39,10 +39,19 @@ Live: https://andras-tim.github.io/fairshare/
 - **New project:** with the same wallets, people and gift groups but no items (e.g. for next year), an empty one, or a
   filled-in example. The project that was open stays one step back in the browser. On the wallets page the wallets
   can be saved as a template: a link for a bookmark that always starts a new project with them.
+- **Where a project is:** a tag beside its name, which explains itself on a tap.
+  - *Private*: kept in the storage of this browser (`localStorage`), unencrypted, and on no server.
+  - *Shared*: on the server for 2 weeks, encrypted; anyone who has the link can read and edit it.
+  - *Not saved*: only opened from a link. It is kept on the device at the first change, or with "Keep on this device".
+- **Projects:** the list of those kept on the device; the page starts with it when it is opened without a link. Tabs of the same
+  project follow each other. The last version of a shared project stays on the device after the server has deleted it. Safari can
+  delete the storage of a page not opened for a week, unless the page was added to the home screen.
+- **App:** the browser can install the page, and it starts without a connection. Browsers do not give the app the project that was
+  open, so it starts with the list.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
 Languages: English and Hungarian, picked from the browser languages. The flag at the top switches it, and the browser
-remembers that choice (`localStorage`, the only thing kept there; written only when the switch is used). A `lang=en` or
+remembers that choice (`localStorage`; written only when the switch is used). A `lang=en` or
 `lang=hu` in a link wins over both until the switch is used; a copied link has none.
 
 ## How a gift is split
@@ -117,6 +126,8 @@ server sees only the id and the encrypted state, never the secret. Anyone who ha
 | `src/lib/state.js` | state shape, validation, compaction, the example |
 | `src/receipts.js`, `src/lib/receiptImage.js` | the contents of a receipt, and its picture |
 | `src/lib/url.js` | state <-> link encoding |
+| `src/lib/projects.js` | the projects kept on the device |
+| `src/sw.js`, `public/manifest.webmanifest` | the service worker (its file list comes from `vite.config.js`) and the description of the app |
 | `src/lib/share.js`, `src/lib/merge.js` | shared project: encryption, sync, three-way merge |
 | `worker/` | the store of the shared projects, with its own `package.json` |
 | `src/lib/i18n.js` | UI strings |

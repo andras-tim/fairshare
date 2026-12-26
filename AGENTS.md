@@ -23,6 +23,8 @@ for the concepts and the layout.
   rename or reuse a field.
 - **The store never learns the contents:** only encrypted data and the derived id leave the browser, and only for a
   shared project. Never send, log or put into a query string the secret after `#r=`.
+- **The device keeps a project only from its first change** or when asked, and the page always shows where a project is. Never keep
+  one that was only opened, and never without a way to remove it.
 - **Money in integer minor units** in `calc.js`; split remainders deterministically.
 - **Every UI string in `src/lib/i18n.js`,** in both `en` and `hu`. English is the base; each language block is written
   in its own language.
@@ -40,6 +42,7 @@ The words on the page changed over time, the names in the code and in the link f
 |---|---|---|
 | project / projekt | `sheet` | the whole state; `openSheet()`, `newSheet` etc. mean a project |
 | wallet / pénztárca | `wallets` | the only source and target of money; people only make up a wallet |
+| private, shared, not saved / privát, megosztott, nincs mentve | `ProjectTag`; `view.kept`, `shared.secret` | where the open project is, always beside its name. A shared project is "megosztott projekt", never "közös"; it is encrypted, so nothing is "public" |
 | gift group / ajándékcsoport | `pools` | `mode`: `''` = equal parts, at most `per` per wallet, `'p'` = equal parts with no limit |
 | wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
 | recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
@@ -103,6 +106,14 @@ it is split. A setting that only sometimes has an effect (who covers the overage
   `vite preview` left running). Use other ports for a manual preview.
 - **e2e selectors:** `getByLabel(..., { exact: true })` does not find a `<select>` inside its `<label>`, because the
   options are part of the label text. The settings of a pool and its gifts share labels ("Bought by"), so scope to `.item`.
+- **A box that opens from a small button** (`.menulist`) is placed from the nearest positioned parent, and gets cut at the edge of a
+  phone. The test "every menu and panel fits" opens each of them at 360 px: add a new one to it.
+- **e2e is faster than a person:** `openSheet()` and `openProject()` are asynchronous. Wait for something of the new project
+  before typing, or the text lands in the one that is left.
+- **Kept projects:** `view.kept` and `encoded` must belong to the same project whenever `keep()` can run. What replaces the sheet
+  sets both, and cancels the waiting save first, or one project overwrites another.
+- **Service worker:** match the cache with `ignoreVary` (a server may answer with `Vary: Origin`), and delete only the caches
+  with our prefix: the origin is shared with other pages.
 - **Preview host:** always `--host 127.0.0.1`; `localhost` may be IPv6 only, e.g. on the CI runner.
 - **Rounding:** the parts of a split add up to the total exactly, so equal parts can differ by one unit.
 

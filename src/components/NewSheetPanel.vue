@@ -1,15 +1,21 @@
 <script setup>
-// The ways to start another project. The open one is not changed by any of them.
+// The projects kept on this device, and the ways to start another one. The open one is not changed by any of them.
+import ProjectList from './ProjectList.vue';
 import { useStore } from '../store.js';
 
-const { sheet, t, openSheet, templateOf, exampleState, emptyState } = useStore();
+const { sheet, t, kept, projects, openSheet, templateOf, exampleState, emptyState } = useStore();
 </script>
 
 <template>
   <div class="card panel">
-    <p class="notice small">{{ t('newSheetHelp') }}</p>
+    <div v-if="projects.length">
+      <h3>{{ t('projectsHere') }}</h3>
+      <ProjectList />
+    </div>
+    <h3>{{ t('newSheet') }}</h3>
+    <p v-if="!kept && sheet.wallets.length" class="notice small">{{ t('newSheetHelp') }}</p>
     <div v-if="sheet.wallets.length" class="choice">
-      <button type="button" @click="openSheet(templateOf(sheet))">{{ t('template') }}</button>
+      <button type="button" @click="openSheet(templateOf(sheet), true)">{{ t('template') }}</button>
       <p class="muted small">{{ t('templateHelp') }}</p>
     </div>
     <div class="choice">

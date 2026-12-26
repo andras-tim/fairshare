@@ -3,6 +3,8 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import EditableTitle from './components/EditableTitle.vue';
 import LangMenu from './components/LangMenu.vue';
+import ProjectList from './components/ProjectList.vue';
+import ProjectTag from './components/ProjectTag.vue';
 import SharedBar from './components/SharedBar.vue';
 import SharePanel from './components/SharePanel.vue';
 import NewSheetPanel from './components/NewSheetPanel.vue';
@@ -12,7 +14,7 @@ import ResultPage from './components/ResultPage.vue';
 import { useStore, PAGES } from './store.js';
 
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
-const { sheet, view, page, t, undoStack, redoStack, undo, redo, load, goPage, shared } = useStore();
+const { sheet, view, page, t, undoStack, redoStack, undo, redo, load, goPage, shared, projects } = useStore();
 
 // The icons of the pages, in the order of PAGES.
 const NAV = [
@@ -50,7 +52,7 @@ onBeforeUnmount(() => {
       <svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g></svg>{{ t('appName') }}
     </h1>
     <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
-      {{ t('newSheet') }}<span class="caret"> ▾</span>
+      {{ t('projects') }}<span class="caret"> ▾</span>
     </button>
     <button v-if="sheet.wallets.length" type="button" :class="{ active: view.panel === 'share' }" :aria-expanded="view.panel === 'share'" @click="togglePanel('share')">
       {{ t('share') }}<span class="caret"> ▾</span>
@@ -62,8 +64,14 @@ onBeforeUnmount(() => {
 
   <header>
     <p v-if="!sheet.wallets.length" class="muted">{{ t('tagline') }}</p>
+    <template v-if="!sheet.wallets.length && !shared.secret && projects.length">
+      <h2>{{ t('projectsHere') }}</h2>
+      <ProjectList class="shells" />
+      <h2>{{ t('newSheet') }}</h2>
+    </template>
     <div class="row titlerow">
       <EditableTitle v-model="sheet.title" class="grow" input-class="title" :placeholder="t('titlePh')" :label="t('titleLabel')" />
+      <ProjectTag />
       <button type="button" class="icon-btn" :title="t('undo')" :aria-label="t('undo')" :disabled="!undoStack.length" @click="undo">↶</button>
       <button type="button" class="icon-btn" :title="t('redo')" :aria-label="t('redo')" :disabled="!redoStack.length" @click="redo">↷</button>
     </div>

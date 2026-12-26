@@ -7,11 +7,12 @@ import { detectLang, translator } from './lib/i18n.js';
 import { buildIndex, decimalsFor, toUnits } from './lib/calc.js';
 import { createSync, isSecret, newSecret } from './lib/share.js';
 import { merge } from './lib/merge.js';
+import { PROJECTS_KEY, dropProject, findProject, putProject, readProjects } from './lib/projects.js';
 
 export const PAGES = ['setup', 'items', 'result'];
 
 const sheet = ref(emptyState());
-const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', openItem: 0, closedPools: [], loadError: false, toast: '' });
+const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', openItem: 0, closedPools: [], loadError: false, toast: '', kept: '' }); // kept: the id of the open project on this device
 // The shared sheet, if the page shows one. `ready`: its contents have arrived.
 const SHARE_API = import.meta.env.VITE_SHARE_API ?? '';
 const shared = reactive({ available: !!SHARE_API, busy: false, secret: '', ready: false, status: '', exp: 0 });
@@ -67,6 +68,7 @@ watch(() => JSON.stringify(sheet.value), (now, before) => {
   if (restoring) {
     restoring = false;
   } else {
+    if (!shared.secret || shared.ready) view.kept ||= crypto.randomUUID(); // the first change keeps the project here
     const field = typing;
     if (!field || field !== lastField || Date.now() - lastUndoAt > 1500 || !undoStack.value.length) undoStack.value.push(before);
     lastField = field;
@@ -100,6 +102,74 @@ function clearUndo() {
   lastField = null;
 }
 
+// ---------- projects kept on this device ----------
+
+let storage = null;
+try {
+  storage = localStorage;
+} catch { /* blocked: nothing is kept */ }
+const projects = ref(readProjects(storage));
+const kept = computed(() => projects.value.find((p) => p.id === view.kept));
+
+// Writes the open project into the storage, if it is kept there and has changed.
+function keep() {
+  if (!view.kept || !encoded.value || (shared.secret && !shared.ready)) return;
+  const now = { id: view.kept, title: sheet.value.title, at: Date.now(), s: encoded.value, ...(shared.secret && { r: shared.secret, exp: shared.exp }) };
+  const old = kept.value;
+  if (old && ['title', 's', 'r', 'exp'].every((k) => old[k] === now[k])) return;
+  if (old?.s === now.s) now.at = old.at;
+  if (!putProject(storage, now)) view.kept = '';
+  projects.value = readProjects(storage);
+}
+
+// Keeps a project that was only opened, before any change.
+async function keepOpen() {
+  view.kept ||= crypto.randomUUID();
+  await save();
+  if (!view.kept) toast(t.value('keepFailed'));
+}
+
+async function openProject({ s, r = '', id }) {
+  await save();
+  Object.assign(view, { panel: '', openItem: 0, closedPools: [] });
+  history.pushState({ kept: id }, '', location.pathname + writeHash({ s, r }));
+  await load();
+  window.scrollTo(0, 0);
+}
+
+function removeProject(p) {
+  if (!confirm(t.value(p.r ? 'confirmRemoveShared' : 'confirmRemoveHere', { name: p.title || t.value('noName') }))) return;
+  const open = p.id === view.kept;
+  if (open) view.kept = '';
+  dropProject(storage, p.id);
+  projects.value = readProjects(storage);
+  if (!open) return;
+  // The page would only keep it again at the next change.
+  clearTimeout(saveTimer);
+  saveSeq++;
+  view.panel = '';
+  history.pushState(null, '', location.pathname);
+  load();
+}
+
+// The last version of a shared project that is not on the server any more becomes a project of one's own.
+function openLastVersion() {
+  const { r, exp, ...own } = kept.value;
+  putProject(storage, own);
+  projects.value = readProjects(storage);
+  openProject(own);
+}
+
+// Another tab, or the installed app, has changed the list: the open project follows it.
+window.addEventListener('storage', (e) => {
+  if (e.key !== PROJECTS_KEY && e.key !== null) return;
+  projects.value = readProjects(storage);
+  if (!kept.value) view.kept = '';
+  else if (!shared.secret && kept.value.s !== encoded.value) load();
+});
+
+watch(() => shared.exp, keep);
+
 // ---------- URL sync ----------
 
 function viewParams(p = view.page, me = view.me) {
@@ -120,35 +190,48 @@ async function save() {
   const s = await encodeState(sheet.value);
   if (seq !== saveSeq) return;
   encoded.value = s;
+  keep();
   sync?.changed();
-  history.replaceState(null, '', writeHash({ s, r: shared.secret, lang: view.langOverride, ...viewParams() }) || location.pathname);
+  history.replaceState({ kept: view.kept }, '', writeHash({ s, r: shared.secret, lang: view.langOverride, ...viewParams() }) || location.pathname);
 }
 
 watch(() => [view.page, view.me, view.langOverride], () => save());
 
 async function load() {
-  const { s, r, lang: l, view: v, me } = readHash(location.hash);
+  const { s: link, r, lang: l, view: v, me } = readHash(location.hash);
+  const known = findProject(projects.value, { s: link, r, id: history.state?.kept });
+  const s = r ? '' : known?.s ?? link; // the kept version is the latest one
   view.langOverride = l === 'en' || l === 'hu' ? l : '';
   view.page = PAGES.includes(v) ? v : 'items';
   view.me = me;
   view.loadError = false;
   if (r) {
     if (r !== shared.secret) openShared(r);
+    view.kept = known?.id ?? '';
     return;
   }
   if (shared.secret) leaveShared();
-  if (s && s === encoded.value) return;
+  if (s && s === encoded.value) {
+    view.kept = known?.id ?? '';
+    return;
+  }
+  clearTimeout(saveTimer); // what is waiting belongs to the project that is left
+  saveSeq++;
   clearUndo(); // the steps belong to the sheet that is left
   if (!s) {
     restore(emptyState());
     encoded.value = '';
+    view.kept = '';
     return;
   }
   try {
-    restore(await decodeState(s));
+    const next = await decodeState(s);
+    view.kept = known?.id ?? '';
+    restore(next);
     encoded.value = s;
   } catch {
     view.loadError = true;
+    view.kept = '';
     restore(emptyState());
   }
 }
@@ -189,6 +272,7 @@ function openShared(secret) {
   clearTimeout(saveTimer);
   saveSeq++;
   restore(emptyState());
+  encoded.value = '';
   clearUndo();
   Object.assign(shared, { secret, ready: false, status: 'loading', exp: 0 });
   if (!SHARE_API || !isSecret(secret)) {
@@ -215,6 +299,7 @@ async function publish() {
     startSync(secret);
     await sync.create();
     clearUndo();
+    view.kept ||= crypto.randomUUID();
     Object.assign(shared, { secret, ready: true });
     history.pushState(null, '', location.href);
     await save();
@@ -228,19 +313,20 @@ async function publish() {
 }
 
 // Opens another sheet of one's own; the current one stays one step back in the browser history.
-async function openSheet(next) {
-  const leaving = sheet.value.wallets.length > 0;
+async function openSheet(next, own = false) {
   await save();
+  const leaving = sheet.value.wallets.length > 0 && t.value(kept.value ? 'newSheetKept' : 'newSheetDone');
   if (shared.secret) leaveShared();
   history.pushState(null, '', location.href);
   restore(next);
   clearUndo();
+  view.kept = own ? crypto.randomUUID() : '';
   view.panel = '';
   view.openItem = 0;
   view.closedPools = [];
   goPage(next.wallets.length ? 'items' : 'setup');
   await save();
-  if (leaving) toast(t.value('newSheetDone'));
+  if (leaving) toast(leaving);
 }
 
 document.addEventListener('visibilitychange', () => document.hidden || sync?.wake());
@@ -375,6 +461,7 @@ export function useStore() {
     walletColor, dayText, payMethods, sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
     setLang, undo, redo, save, load, shareUrl, copy, toast, goPage,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, giftless, add,
+    projects, kept, keepOpen, openProject, removeProject, openLastVersion,
     shared, publish, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,
   };
 }

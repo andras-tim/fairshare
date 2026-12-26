@@ -13,6 +13,8 @@
   --plus: #1f6f50;
   --minus: #a63a22;
   --warn: #9a6200;
+  --shared: #6b3fc4; /* only for what others can see too */
+  --shared-fg: #fff;
   --radius: 18px;
   --font: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light dark;
@@ -33,6 +35,8 @@
     --plus: #6fcf97;
     --minus: #f08a76;
     --warn: #e0b050;
+    --shared: #b9a0f7;
+    --shared-fg: #1c1033;
   }
 }
 * { box-sizing: border-box; }
@@ -324,3 +328,21 @@ button.primary { border-radius: 22px; font-weight: 600; }
 .rmethod > span { grid-column: 1 / -1; grid-row: 2; white-space: nowrap; overflow-x: auto; }
 .receipt .rmethod button { font: 600 13px/1.4 var(--font); }
 .rmethod small { color: #6a6a63; font: 13px/1.4 var(--font); }
+
+/* Where a project is: beside its name and in the list of the projects. */
+.ptag { flex: none; padding: 3px 9px; border: 1.5px solid currentColor; border-radius: 99px; font: 700 0.72rem/1.4 var(--font); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+button.link.ptag { padding: 3px 9px; border: 1.5px solid currentColor; border-radius: 99px; font-weight: 700; }
+.ptag.own { color: var(--accent); }
+.ptag.shared, button.link.ptag.shared { border-color: var(--shared); background: var(--shared); color: var(--shared-fg); }
+button.link.ptag.none { color: var(--warn); border-style: dashed; }
+.titlerow { position: relative; }
+.titlerow .menu { position: static; flex: none; } /* the text is as wide as the row, not as the tag */
+.ptagbox { left: auto; right: 0; z-index: 6; width: min(400px, 100%); max-width: none; padding: 10px 14px; }
+.ptagbox p { margin: 0; }
+.projects { list-style: none; margin: 6px 0 0; padding: 0; }
+.projects li + li { border-top: 1px solid var(--line); }
+.projects li { padding-bottom: 8px; }
+.projects li.current { background: var(--open); }
+.projects .shead { padding-bottom: 2px; min-height: 0; }
+.projects button.rm { margin: 0 14px 0 auto; padding: 2px 0; }
+header .projects { margin-bottom: 20px; }

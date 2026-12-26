@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { useStore } from '../store.js';
 
-const { shared, lang, t, ownUrl, encoded } = useStore();
+const { shared, kept, openLastVersion, lang, t, ownUrl, encoded } = useStore();
 const until = computed(() => new Intl.DateTimeFormat(lang.value, { dateStyle: 'long', timeStyle: 'short' }).format(shared.exp));
 const failed = computed(() => ['offline', 'gone', 'broken'].includes(shared.status));
 </script>
@@ -15,6 +15,7 @@ const failed = computed(() => ['offline', 'gone', 'broken'].includes(shared.stat
       <span class="small" :class="failed ? 'warn' : 'muted'" role="status">{{ t(`shareStatus.${shared.status}`) }}</span>
     </div>
     <p v-if="shared.exp && shared.status !== 'gone'" class="notice">⏳ {{ t('shareUntil', { date: until }) }}</p>
+    <button v-if="shared.status === 'gone' && kept" type="button" @click="openLastVersion">{{ t('openLast') }}</button>
     <a v-if="shared.ready && encoded" class="small" :href="ownUrl()" target="_blank" :title="t('shareKeepHelp')">{{ t('shareKeep') }}</a>
   </div>
 </template>

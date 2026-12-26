@@ -188,7 +188,7 @@ test('an unknown shared project is reported', async ({ page }) => {
 
 test('a new project with the same wallets keeps the gift groups, and the old one is a step back', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('button', { name: 'Projects' }).click();
   await page.getByRole('button', { name: 'Same wallets, no items' }).click();
   await expect(page.locator('.pool')).toHaveCount(1);
   await expect(page.locator('.pool .shell, section > .shells > .shell')).toHaveCount(0);
@@ -259,7 +259,7 @@ test('a project of colleagues from scratch, without children', async ({ page }) 
   await tab(page, 'Items').click();
 
   // An empty project starts at the wallets, and undo cannot bring the old one into it.
-  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('button', { name: 'Projects' }).click();
   await page.getByRole('button', { name: 'Empty project' }).click();
   await expect(page.locator('.shell')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -315,4 +315,123 @@ test('receipts of a payer are handed over as text and as a picture, with nothing
   await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toContain('image/png');
   expect(await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')))).toEqual(expect.arrayContaining(['Figtree', 'Courier Prime']));
   expect(foreign).toEqual([]);
+});
+
+const tag = (page) => page.locator('.titlerow .ptag');
+
+test('a project is kept on the device from its first change, and the page starts with the list', async ({ page }) => {
+  await loadExample(page);
+  await expect(tag(page)).toHaveText('Not saved');
+  const stored = () => page.evaluate(() => localStorage.getItem('fairshare.projects'));
+  expect(await stored()).toBeNull(); // only opened: no trace
+
+  await page.locator('input.title').fill('Trip');
+  await expect(tag(page)).toHaveText('Private');
+  await tag(page).click();
+  await expect(page.locator('.ptagbox')).toContainText('Only on this device');
+  await page.keyboard.press('Escape');
+  const first = page.url();
+  await page.locator('input.title').fill('Trip 2');
+  await expect(page).not.toHaveURL(first);
+  await expect.poll(stored).toContain('Trip 2');
+
+  // The app starts without a link.
+  await page.goto('about:blank');
+  await page.goto('./');
+  await expect(page.locator('header .projects li')).toHaveCount(1);
+  await expect(page.locator('header .projects .ptag')).toHaveText('Private');
+  await page.locator('header .projects .shead').click();
+  await expect(page.locator('input.title')).toHaveValue('Trip 2');
+  await expect(tag(page)).toHaveText('Private');
+  await page.reload();
+  await expect(tag(page)).toHaveText('Private');
+
+  // A second one; each keeps its own contents.
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Same wallets, no items' }).click();
+  await expect(page.locator('.pool .shell')).toHaveCount(0);
+  await page.locator('input.title').fill('Next');
+  await expect.poll(stored).toContain('Next');
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await expect(page.locator('.panel .projects li')).toHaveCount(2);
+  await page.locator('.panel .projects .shead', { hasText: 'Trip 2' }).click();
+  await expect(page.locator('input.title')).toHaveValue('Trip 2');
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
+  await page.goBack();
+  await expect(page.locator('input.title')).toHaveValue('Next');
+
+  await tag(page).click();
+  await page.getByRole('button', { name: 'Remove from this device' }).click();
+  await expect(page.locator('header .projects li')).toHaveCount(1);
+  expect(await stored()).not.toContain('Next');
+});
+
+test('a link is kept only when asked, and two tabs of one project follow each other', async ({ page, context }) => {
+  await loadExample(page);
+  await tag(page).click();
+  await page.getByRole('button', { name: 'Keep on this device' }).click();
+  await expect(tag(page)).toHaveText('Private');
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(tag(other)).toHaveText('Private');
+  await other.locator('input.title').fill('From the other tab');
+  await expect(page.locator('input.title')).toHaveValue('From the other tab');
+  await page.locator('input.title').fill('And back');
+  await expect(other.locator('input.title')).toHaveValue('And back');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fairshare.projects')).length)).toBe(1);
+});
+
+test('a shared project is tagged, and its last version outlives the server', async ({ page }) => {
+  await loadExample(page);
+  await page.locator('input.title').fill('Party');
+  await expect(tag(page)).toHaveText('Private');
+  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Start shared editing' }).click();
+  await expect(tag(page)).toHaveText('Shared');
+  await expect(page).toHaveURL(/#r=/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Projects' }).click();
+  await expect(page.locator('.panel .projects li')).toHaveCount(1); // the same project, now shared
+  await expect(page.locator('.panel .projects .ptag')).toHaveText('Shared');
+
+  await page.route('**/s/*', (r) => r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Open the last version kept here' }).click();
+  await expect(tag(page)).toHaveText('Private');
+  await expect(page.locator('input.title')).toHaveValue('Party');
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
+});
+
+test('the page can be installed, and starts without a connection', async ({ page, context }) => {
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const cdp = await context.newCDPSession(page);
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors.filter((e) => e.errorId !== 'in-incognito')).toEqual([]);
+  await context.setOffline(true);
+  await page.goto('./?offline');
+  await page.getByRole('button', { name: 'Filled-in example' }).click();
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
+});
+
+test('every menu and panel fits on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await loadExample(page);
+  await page.locator('input.title').fill('A rather long name of a project');
+  await expect(tag(page)).toHaveText('Private');
+  const boxes = page.locator('.panel, .menulist');
+  const fits = async (button) => {
+    await button.click();
+    await expect(boxes).toHaveCount(1);
+    const { x, width } = await boxes.boundingBox();
+    expect.soft(x, await button.textContent()).toBeGreaterThanOrEqual(0);
+    expect.soft(x + width, await button.textContent()).toBeLessThanOrEqual(360);
+    await page.keyboard.press('Escape');
+    await expect(boxes).toHaveCount(0);
+  };
+  const bar = page.locator('.appbar');
+  for (const b of [tag(page), bar.getByRole('button', { name: 'Projects' }), bar.getByRole('button', { name: 'Share', exact: true }), bar.getByRole('button', { name: 'Language' }), page.getByRole('button', { name: 'Add gift', exact: false }).first()]) await fits(b);
+  await tab(page, 'Result').click();
+  await fits(page.locator('.payerline').first().getByRole('button', { name: 'Share' }));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
