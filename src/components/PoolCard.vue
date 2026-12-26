@@ -2,14 +2,25 @@
 // One gift pool: its settings (collapsed once it has gifts) and its gifts.
 import { computed } from 'vue';
 import AmountInput from './AmountInput.vue';
+import MenuButton from './MenuButton.vue';
 import GiftCard from './GiftCard.vue';
 import { poolWallets, decimalsFor, toUnits } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ pool: { type: Object, required: true } });
-const { sheet, t, money, moneyOf, wname, add, removePool } = useStore();
+const { sheet, t, money, moneyOf, wname, add, giftless, removePool } = useStore();
 const gifts = computed(() => sheet.value.items.filter((it) => it.t === 'g' && it.pool === props.pool.id));
-const hasKids = computed(() => sheet.value.wallets.some((w) => w.people.some((p) => p.kid)));
+// Adults and children are told apart only where somebody is marked as a child.
+const giftOptions = computed(() => {
+  const missing = giftless(props.pool);
+  const group = (key, people) => ({ label: t.value(key, { n: people.length }), disabled: !people.length, run: () => add.gifts(props.pool, people) });
+  const kids = sheet.value.wallets.some((w) => w.people.some((p) => p.kid));
+  return [
+    { label: t.value('giftOne'), run: () => add.gift(props.pool) },
+    group('giftAll', missing),
+    ...(kids ? [group('giftAdults', missing.filter((p) => !p.kid)), group('giftKids', missing.filter((p) => p.kid))] : []),
+  ];
+});
 const budget = computed(() => {
   const members = poolWallets(sheet.value, props.pool).length;
   const n = props.pool.own ? members : Math.max(0, members - 1);
@@ -31,7 +42,7 @@ function setIn(id, on) {
     <details :open="!gifts.length">
       <summary>{{ budget }}</summary>
       <div class="row wrap">
-        <label class="field"><span class="lbl">{{ t('perFamily') }}</span><AmountInput v-model="pool.per" /></label>
+        <label class="field"><span class="lbl">{{ t('perWallet') }}</span><AmountInput v-model="pool.per" /></label>
         <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
       </div>
       <div class="field">
@@ -44,12 +55,6 @@ function setIn(id, on) {
       </div>
     </details>
     <GiftCard v-for="g in gifts" :key="g.id" :item="g" />
-    <div class="row wrap">
-      <template v-if="hasKids">
-        <button type="button" @click="add.kidGifts(pool)">+ {{ t('addKidGifts') }}</button>
-        <button type="button" class="link" @click="add.gift(pool)">+ {{ t('addGift') }}</button>
-      </template>
-      <p v-else class="muted small">{{ t('noKids') }}</p>
-    </div>
+    <MenuButton :label="t('addGift')" :note="t('giftGroupHelp')" :options="giftOptions" />
   </div>
 </template>

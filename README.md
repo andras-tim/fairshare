@@ -1,22 +1,22 @@
 # FairShare
 
-Split shared expenses and gift pools between families and people, in the browser. The whole state lives in the link, so
-a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared sheet, which is stored
-encrypted for 2 weeks.
+Split shared expenses and group gifts between people, couples, families or colleagues, in the browser. The whole state
+lives in the link, so a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared
+sheet, which is stored encrypted for 2 weeks.
 
 Live: https://andras-tim.github.io/fairshare/
 
 ## Concepts
 
-- **Wallet:** pays and receives money together, e.g. a family with a joint account, or one person. It holds its
-  people (some marked as children) and optional payment details: cash, bank account, Revolut, other, and the
-  preferred one.
-- **Gift pool:** every family pays a fixed amount per child into one big gift for that child, instead of everyone
-  buying small gifts. With 7 families and 5000 per family, a child's gift has a budget of 6 x 5000 (the child's own
-  family does not pay into its own pool, unless that option is on). A sheet can have any number of pools, each with
-  its own name, amount, participating wallets and gifts; a new one starts with the settings of the last one.
-  - The gift is bought by the child's family by default, or by any other wallet.
-  - Below the budget the price is split among the paying families; above it the child's family covers the overage
+- **Wallet:** pays and receives money as one: a person, a couple, a family or a team. It holds its people (some
+  optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
+- **Group gifts:** in a gift group every wallet pays a fixed amount into one bigger gift per person, instead of everyone
+  buying small gifts. With 7 wallets and 5000 each, a gift has a budget of 6 x 5000 (the recipient's own wallet does
+  not pay, unless that option is on). A sheet can have any number of gift groups, each with its own name, amount,
+  participating wallets and gifts; a new one starts with the settings of the last one.
+  - "Add gift" adds one gift, or one for everyone, every adult or every child who has none in the group yet.
+  - The gift is bought by the recipient's wallet by default, or by any other wallet.
+  - Below the budget the price is split among the paying wallets; above it the recipient's wallet covers the overage
     by default, or it is split among all of them.
 - **Expense:** paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
@@ -26,13 +26,16 @@ Live: https://andras-tim.github.io/fairshare/
 - **Settle up:** the balance of each wallet, and the transfers that settle them, with the receiver's payment details.
   By default the fewest transfers (debts in a circle cancel out); optionally each pair of wallets settles its own debt.
   Each balance opens to the items it is made of. The result can be shown for one wallet only (`me` in the link), so
-  every family can get its own link. Copy as text and print.
+  every wallet can get its own link. Copy as text and print.
 - **Pages:** wallets (the setup, shown first, then a one-line summary), items, result (`view` in the link).
-- **Sharing:** copy the link, the system share sheet where the browser has one, or a QR code of the link.
-- **Shared sheet:** "Edit together" stores the sheet encrypted, and everyone who has its short link edits the same one;
-  changes appear for the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page
-  shows with the exact date; "Save to a link of my own" opens a copy that never expires.
-- **New sheet from this one:** keeps the wallets, people and pools without any item, e.g. for next year.
+- **Share:** two ways, side by side.
+  - A copy: the link holds the whole sheet, and whoever opens it gets a copy of their own. Copy the link, show it as a
+    QR code, or use the system share sheet where the browser has one.
+  - One shared sheet: it is stored encrypted, and everyone who has its short link edits the same one; changes appear for
+    the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page shows with the exact
+    date; "Save to a link of my own" opens a copy that never expires.
+- **New sheet:** with the same wallets, people and gift groups but no items (e.g. for next year), an empty one, or a
+  filled-in example. The sheet that was open stays one step back in the browser.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
 Languages: English and Hungarian, picked from the browser languages. The EN / HU switch overrides it, and the browser

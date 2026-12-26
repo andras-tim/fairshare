@@ -5,7 +5,7 @@ test.use({ locale: 'en-US' });
 async function loadExample(page) {
   page.on('dialog', (d) => d.accept());
   await page.goto('./');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('button', { name: 'Filled-in example' }).click();
   await expect(page).toHaveURL(/#s=/);
 }
 
@@ -36,6 +36,7 @@ test('example, live typing and the URL round trip', async ({ page, browser }) =>
 
 test('QR code, undo and the result of one wallet', async ({ page }) => {
   await loadExample(page);
+  await page.getByRole('button', { name: 'Share' }).click();
   await page.getByRole('button', { name: 'QR code' }).click();
   await expect(page.locator('svg.qr path')).toHaveAttribute('d', /M\d/);
 
@@ -59,26 +60,34 @@ test('marking every transfer paid settles everyone', async ({ page }) => {
   await expect(page.locator('.settle .ok')).toHaveText('Everyone is settled.');
 });
 
-test('a second pool, and only wallets wherever money comes from or goes to', async ({ page }) => {
+test('a second gift group, and only wallets wherever money comes from or goes to', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'Add gift pool' }).click();
+  await page.getByRole('button', { name: 'Add gift group' }).click();
   const pools = page.locator('.pool');
   await expect(pools).toHaveCount(2);
-  await pools.nth(1).getByLabel('Name of the pool').fill('Teachers');
-  await pools.nth(1).getByLabel('Amount per family and child').fill('1000');
-  await pools.nth(1).getByRole('button', { name: 'Add a gift for every child' }).click();
+  await pools.nth(1).getByLabel('Name of the group').fill('Teachers');
+  await pools.nth(1).getByLabel('Amount per wallet and gift').fill('1000');
+  const addGift = pools.nth(1).getByRole('button', { name: 'Add gift' });
+  await addGift.click();
+  await pools.nth(1).getByRole('button', { name: 'For every child (3)' }).click();
   await expect(pools.nth(1).locator('.item')).toHaveCount(3);
+  await addGift.click();
+  await expect(pools.nth(1).getByRole('button', { name: 'For every child (0)' })).toBeDisabled();
+  await expect(pools.nth(1).getByRole('button', { name: 'For every adult (6)' })).toBeEnabled();
+  await expect(pools.nth(1).getByRole('button', { name: 'For everyone (6)' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(pools.nth(1).locator('.menulist')).toHaveCount(0);
   await expect(pools.nth(0).locator('.item')).toHaveCount(3);
   await expect(pools.nth(1).locator('summary').first()).toContainText(/3,000/);
 
   const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
-  await expect(pools.nth(0).getByLabel('Bought by').first().locator('option')).toHaveText(["child's family (Anna & Ben)", ...wallets]);
+  await expect(pools.nth(0).getByLabel('Bought by').first().locator('option')).toHaveText(['Anna & Ben (recipient)', ...wallets]);
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
   for (const label of ['Paid by', 'Who owes', 'To whom']) {
     await expect(page.getByLabel(label).first().locator('option:not([disabled])')).toHaveText(wallets);
   }
 
-  await pools.nth(1).getByRole('button', { name: 'Remove pool' }).click();
+  await pools.nth(1).getByRole('button', { name: 'Remove group' }).click();
   await expect(pools).toHaveCount(1);
   await expect(page.locator('.pool .item')).toHaveCount(3);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -102,11 +111,12 @@ test('the picked language is remembered, only after the switch is used', async (
 
 test('a shared sheet follows the edits of everyone, and a copy of it can be kept', async ({ page, browser }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'Edit together' }).click();
-  await expect(page.locator('.sharebox .notice')).toContainText('deleted 2 weeks after its last change');
+  await page.getByRole('button', { name: 'Share' }).click();
+  await expect(page.locator('.panel .notice')).toContainText('deleted 2 weeks after its last change');
   await page.getByRole('button', { name: 'Start a shared sheet' }).click();
   await expect(page).toHaveURL(/#r=[\w-]{22}$/);
   await expect(page.locator('.sharebox .notice')).toContainText('Deleted on');
+  await expect(page.locator('.panel')).toContainText('Invite others to this shared sheet');
 
   const other = await (await browser.newContext({ locale: 'hu-HU' })).newPage();
   await other.goto(page.url());
@@ -143,10 +153,10 @@ test('an unknown shared sheet is reported', async ({ page }) => {
   await expect(page.locator('main')).toHaveCount(0);
 });
 
-test('a new sheet from this one keeps the wallets and the pools', async ({ page }) => {
+test('a new sheet with the same wallets keeps the gift groups, and the old one is a step back', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: '1. Wallets' }).click();
-  await page.getByRole('button', { name: 'New sheet from this one' }).click();
+  await page.getByRole('button', { name: 'New sheet' }).click();
+  await page.getByRole('button', { name: 'Same wallets, no items' }).click();
   await expect(page.locator('.pool')).toHaveCount(1);
   await expect(page.locator('.item')).toHaveCount(0);
   await expect(page.locator('.summary')).toContainText('4 wallets');
@@ -165,7 +175,7 @@ test('a click right after typing is an undo step of its own', async ({ page }) =
     title.value = 'Typed more';
     title.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 10));
-    document.querySelector('.pool [aria-label="Remove pool"]').click();
+    document.querySelector('.pool [aria-label="Remove group"]').click();
   });
   await expect(page.locator('.pool')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -173,4 +183,41 @@ test('a click right after typing is an undo step of its own', async ({ page }) =
   await expect(page.locator('input.title')).toHaveValue('Typed more');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('input.title')).toHaveValue('Christmas');
+});
+
+test('a sheet of colleagues from scratch, without children', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Add wallet' }).click();
+  await expect(page.locator('.tabs .active')).toHaveText('1. Wallets');
+  await page.getByRole('button', { name: 'Add wallet' }).click();
+  await page.getByPlaceholder('Wallet name').first().fill('Kim');
+  await page.getByPlaceholder('Wallet name').last().fill('Lee & Max');
+  await page.locator('.wallet').last().getByRole('button', { name: 'Add person' }).click();
+  await expect(page.locator('.wallet').last().locator('.people li')).toHaveCount(2);
+  await page.getByRole('button', { name: '2. Items' }).click();
+  await expect(page.locator('.summary')).toContainText('2 wallets, 3 people');
+  await expect(page.locator('.summary')).not.toContainText('children');
+
+  await page.getByRole('button', { name: 'Add gift group' }).click();
+  await page.getByRole('button', { name: 'Add gift', exact: false }).first().click();
+  await expect(page.locator('.menulist button')).toHaveText(['For one person', 'For everyone (3)']);
+  await page.getByRole('button', { name: 'For everyone (3)' }).click();
+  await expect(page.locator('.pool .item')).toHaveCount(3);
+  await expect(page.locator('.pool .item select').first().locator('option:checked')).toHaveText('Kim');
+  await page.locator('.pool .item').first().getByRole('textbox').nth(0).fill('5000');
+  await page.getByRole('button', { name: '3. Result' }).click();
+  await page.locator('.balances summary').first().click();
+  await expect(page.locator('.balances .lines').first()).toContainText('Gift: Kim');
+  await page.getByRole('button', { name: '2. Items' }).click();
+
+  // An empty sheet starts at the wallets, and undo cannot bring the old one into it.
+  await page.getByRole('button', { name: 'New sheet' }).click();
+  await page.getByRole('button', { name: 'Empty sheet' }).click();
+  await expect(page.locator('.wallet')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await page.goBack();
+  await expect(page.locator('.pool .item')).toHaveCount(3);
+  expect(errors).toEqual([]);
 });

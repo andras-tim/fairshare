@@ -7,7 +7,7 @@ import { PAY_METHODS } from '../lib/state.js';
 import { balances, transfers, itemShares, decimalsFor, toUnits } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
-const { sheet, view, idx, t, money, wname, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
+const { sheet, view, idx, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
 
 const focus = computed(() => (idx.value.wallets.has(view.me) ? view.me : 0));
 const bal = computed(() => balances(sheet.value).bal);
@@ -22,7 +22,7 @@ function payMethods(w) {
 }
 
 function itemLabel(it) {
-  if (it.t === 'g') return `${sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat')}: ${idx.value.people.get(it.kid)?.name || '?'}${it.name ? ` (${it.name})` : ''}`;
+  if (it.t === 'g') return `${sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat')}: ${idx.value.people.get(it.kid)?.name || walletLabel(idx.value.walletOf(it.kid))}${it.name ? ` (${it.name})` : ''}`;
   if (it.t === 'p') return it.name || t.value('payment');
   return it.name || t.value(it.t === 'e' ? 'expense' : 'debt');
 }

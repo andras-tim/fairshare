@@ -7,12 +7,13 @@ import { useStore } from '../store.js';
 
 const { sheet, t, add, goPage } = useStore();
 const people = computed(() => sheet.value.wallets.flatMap((w) => w.people));
+const kids = computed(() => people.value.filter((p) => p.kid).length);
 const others = computed(() => sheet.value.items.filter((it) => it.t === 'e' || it.t === 'd'));
 </script>
 
 <template>
   <div class="card summary row wrap">
-    <span class="grow">{{ t('walletsSummary', { w: sheet.wallets.length, p: people.length, k: people.filter((p) => p.kid).length }) }}</span>
+    <span class="grow">{{ t('walletsSummary', { w: sheet.wallets.length, p: people.length }) }}<template v-if="kids">{{ t('walletsKids', { k: kids }) }}</template></span>
     <button type="button" class="link" @click="goPage('setup')">{{ t('editWallets') }}</button>
   </div>
 

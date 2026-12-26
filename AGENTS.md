@@ -2,7 +2,7 @@
 
 ## Repo overview
 
-FairShare: a frontend-only expense and gift pool splitter whose whole state lives in the URL hash. See `README.md`
+FairShare: a frontend-only expense and group gift splitter whose whole state lives in the URL hash. See `README.md`
 for the concepts and the layout.
 
 - Vue 3 single-file components with Vite, plain JavaScript (no TypeScript). `src/lib/` is framework-free logic,

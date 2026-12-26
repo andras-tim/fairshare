@@ -53,10 +53,19 @@ p { margin: 4px 0 10px; }
 .spacer { flex: 1; }
 .icon-btn { font-size: 1.2rem; line-height: 1; padding: 5px 10px; }
 button:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
-button.danger { color: var(--minus); }
 button.small { font-size: 0.85rem; }
 .actions button.active { border-color: var(--accent); color: var(--accent); }
-.qrbox { margin-top: 10px; text-align: center; }
+.panel { margin: 10px 0 0; display: grid; gap: 16px; }
+.panel p { margin: 0 0 8px; }
+.panel h3 { margin: 0 0 2px; }
+.panel .choice > p:last-child { margin: 4px 0 0; }
+.panel .choice + .choice:has(h3) { border-top: 1px solid var(--line); padding-top: 14px; }
+.qrbox { margin-top: 12px; text-align: center; }
+.menu { position: relative; display: inline-block; }
+.menulist { position: absolute; z-index: 4; top: calc(100% + 4px); left: 0; width: max-content; max-width: min(300px, calc(100vw - 48px)); padding: 6px; display: grid; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
+.menulist button { border: none; background: none; text-align: left; padding: 9px 10px; }
+.menulist button:hover:enabled, .menulist button:focus-visible { background: var(--bg); }
+.menulist p { margin: 4px 10px 6px; }
 .qr { width: min(100%, 320px); height: auto; display: block; margin: 0 auto 6px; image-rendering: pixelated; }
 .item { position: relative; padding-right: 36px; }
 .item > .rm { position: absolute; top: 6px; right: 4px; }
@@ -187,7 +196,7 @@ footer { margin: 32px 0 12px; }
   .settlehead { display: grid; gap: 6px; }
 }
 @media print {
-  .tabs, .actions, .qrbox, .langs, button, footer, .settlehead select, .settlehead .lbl { display: none !important; }
+  .tabs, .actions, .panel, .langs, button, footer, .settlehead select, .settlehead .lbl { display: none !important; }
   body { background: #fff; color: #000; }
   .card { break-inside: avoid; border-color: #999; }
 }

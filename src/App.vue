@@ -1,7 +1,8 @@
 <script setup>
 import { onMounted, onBeforeUnmount } from 'vue';
 import SharedBar from './components/SharedBar.vue';
-import QrCode from './components/QrCode.vue';
+import SharePanel from './components/SharePanel.vue';
+import NewSheetPanel from './components/NewSheetPanel.vue';
 import WalletsPage from './components/WalletsPage.vue';
 import ItemsPage from './components/ItemsPage.vue';
 import ResultPage from './components/ResultPage.vue';
@@ -9,20 +10,9 @@ import { LANGS } from './lib/i18n.js';
 import { useStore, PAGES } from './store.js';
 
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
-const { sheet, view, page, lang, t, setLang, undoStack, redoStack, undo, redo, save, load, shareUrl, copy, goPage, shared } = useStore();
-const canShare = typeof navigator.share === 'function';
+const { sheet, view, page, lang, t, setLang, undoStack, redoStack, undo, redo, load, goPage, shared } = useStore();
 
-async function share() {
-  await save();
-  try {
-    await navigator.share({ title: sheet.value.title || t.value('appName'), url: shareUrl() });
-  } catch {}
-}
-
-async function toggleQr() {
-  await save();
-  view.qrOpen = !view.qrOpen;
-}
+const togglePanel = (name) => (view.panel = view.panel === name ? '' : name);
 
 function onKey(e) {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.closest?.('input, select, textarea')) return;
@@ -59,20 +49,18 @@ onBeforeUnmount(() => {
       </select>
     </div>
     <div class="row actions">
-      <button type="button" class="primary" @click="save().then(() => copy(shareUrl(), t('linkCopied')))">{{ t('copyLink') }}</button>
-      <button v-if="canShare" type="button" @click="share">{{ t('share') }}</button>
-      <button type="button" :class="{ active: view.qrOpen }" @click="toggleQr">{{ t('qr') }}</button>
-      <button v-if="shared.available && !shared.secret && sheet.wallets.length" type="button" :class="{ active: shared.open }" @click="shared.open = !shared.open">
-        {{ t('shareTogether') }}
+      <button v-if="sheet.wallets.length" type="button" :class="{ active: view.panel === 'share' }" :aria-expanded="view.panel === 'share'" @click="togglePanel('share')">
+        {{ t('share') }} ▾
+      </button>
+      <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
+        {{ t('newSheet') }} ▾
       </button>
       <span class="spacer" />
       <button type="button" class="icon-btn" :title="t('undo')" :aria-label="t('undo')" :disabled="!undoStack.length" @click="undo">↶</button>
       <button type="button" class="icon-btn" :title="t('redo')" :aria-label="t('redo')" :disabled="!redoStack.length" @click="redo">↷</button>
     </div>
-    <div v-if="view.qrOpen" class="card qrbox">
-      <QrCode :text="shareUrl()" :label="t('qr')"><p class="warn small">{{ t('qrTooLong') }}</p></QrCode>
-      <p class="muted small">{{ t('qrHelp') }} {{ t('urlLength', { n: shareUrl().length }) }}</p>
-    </div>
+    <SharePanel v-if="view.panel === 'share' && sheet.wallets.length" />
+    <NewSheetPanel v-if="view.panel === 'new'" />
     <SharedBar />
     <nav class="tabs">
       <button

@@ -25,7 +25,7 @@ export function randomId() {
   return crypto.getRandomValues(new Uint32Array(1))[0] + 1;
 }
 
-// A new sheet with the same households, people and pools, without any item.
+// A new sheet with the same wallets, people and pools, without any item.
 export function templateOf(state) {
   return normalize({ ...JSON.parse(JSON.stringify(state)), items: [] });
 }
