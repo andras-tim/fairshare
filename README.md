@@ -20,12 +20,14 @@ Live: https://andras-tim.github.io/fairshare/
 - **Shared expense:** anything that is not a gift: paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
 - **Debt:** one wallet owes another a fixed amount.
-- **Paid:** every share of an item can be ticked as paid. A **payment** records money already handed over, with its date; "Mark as
-  paid" at a suggested transfer adds one.
-- **Settle up:** the balance of each wallet, and the transfers that settle them, with the receiver's payment details.
-  By default the fewest transfers (debts in a circle cancel out); optionally each pair of wallets settles its own debt.
-  Each balance opens to the items it is made of. The result can be shown for one wallet only (`me` in the link), so
+- **Paid:** every share of an item can be ticked as paid. A **payment** records money already handed over, with its date; "Paid"
+  under a receipt adds one.
+- **Settle up:** one receipt per payer and receiver: the items, what is taken off, the total, and the receiver's payment
+  details. The receipts stand under their payer, who can get all of them at once as a picture, as text or as a link.
+  By default every wallet pays the ones it owes; merging makes fewer payments (see "Who pays whom").
+  Below them is the balance of each wallet, which opens to the items it is made of. The result can be shown for one wallet only (`me` in the link), so
   every wallet can get its own link. Copy as text and print.
+- **Items and wallets are lines** until they are opened; one is open at a time, and a gift group closes to one line too.
 - **Pages:** wallets (the setup, shown first), items, result (`view` in the link).
 - **Share:** two ways, side by side.
   - A copy: the link holds the whole project, and whoever opens it gets a copy of their own. Copy the link, show it as a
@@ -68,12 +70,28 @@ The page shows both ways how far a gift is from its budget: what is left of it, 
 A gift group without a limit has only steps 1, 2 and 5. Example: calendars at one price each (given once for the whole
 group), all bought by one wallet, where each calendar is split among other wallets.
 
+## Who pays whom
+
+A setting of the project (`simplify` in the state), so everyone who opens it sees the same amounts:
+
+- **Everyone whom they owe** (default): each pair of wallets settles its own debt; two that owe each other pay only the
+  difference.
+- **Merged, fewer payments:** nobody pays more in total, but the money may go to somebody else than the one it is owed to.
+  Among the equally few payments the page looks for the ones that redirect the least money. A receipt then shows what
+  comes over from, or goes over to, another wallet, so it still adds up. Debts in a circle cancel out.
+
+  Example: Anna owes Bela 5000, and Bela owes Dora 5000. Anna pays 5000 to Dora, and Bela pays nothing.
+
+A recorded payment is only taken off the merged plan, so the others keep the amounts they were sent. Changing the setting,
+or an item, after the receipts were shared makes other amounts.
+
 ## The link
 
 `#s=<state>`: the state as compact JSON, compressed with `deflate-raw` and base64url encoded. The part after `#` is
 never sent to the web server. A decoded state is untrusted input and is normalized field by field
-(`src/lib/state.js`). The state is `v: 2`; `v: 1` links (up to v0.2.0, one pool in `gift`) are converted when opened,
-and a person named as payer, debtor or participant becomes their wallet.
+(`src/lib/state.js`). The state is `v: 3`. Older links are converted when opened and keep their amounts:
+`v: 1` (up to v0.2.0) had one pool in `gift`, and a person named as payer, debtor or participant becomes their wallet;
+`v: 2` (up to v0.4.0) had `split` for the overage and merged the payments by default.
 Typical sizes: the built-in example is about 570 characters.
 
 ## The shared project
@@ -97,13 +115,14 @@ server sees only the id and the encrypted state, never the secret. Anyone who ha
 | `src/store.js` | app state, URL sync, undo / redo, shared helpers |
 | `src/lib/calc.js` | shares, balances and transfers, in integer minor units |
 | `src/lib/state.js` | state shape, validation, compaction, the example |
+| `src/receipts.js`, `src/lib/receiptImage.js` | the contents of a receipt, and its picture |
 | `src/lib/url.js` | state <-> link encoding |
 | `src/lib/share.js`, `src/lib/merge.js` | shared project: encryption, sync, three-way merge |
 | `worker/` | the store of the shared projects, with its own `package.json` |
 | `src/lib/i18n.js` | UI strings |
 | `src/lib/qr.js` | QR code generator (byte mode, versions 1-40) |
-| `src/app.css` | styles |
-| `test/` | unit tests of `src/lib/` (`node:test`, no dependencies) |
+| `src/app.css`, `src/fonts/` | styles, and the two fonts (SIL Open Font License) |
+| `test/` | unit tests of `src/lib/` (`node:test`, no dependencies); `scenarios.js` lists fixed cases of who pays whom |
 | `test/e2e/` | Playwright tests, desktop and phone viewport |
 | `test/fixtures/` | QR reference hashes from libqrencode; `make-qr.mjs` regenerates them (needs `qrencode`) |
 

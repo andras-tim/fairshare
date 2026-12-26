@@ -1,7 +1,7 @@
 // App state: the sheet (synced to the URL hash), the view (page, wallet focus, language) and undo / redo.
 
 import { reactive, ref, computed, watch } from 'vue';
-import { emptyState, exampleState, newId, randomId, templateOf } from './lib/state.js';
+import { PAY_METHODS, emptyState, exampleState, newId, randomId, templateOf } from './lib/state.js';
 import { encodeState, decodeState, readHash, writeHash } from './lib/url.js';
 import { detectLang, translator } from './lib/i18n.js';
 import { buildIndex, decimalsFor, toUnits } from './lib/calc.js';
@@ -11,7 +11,7 @@ import { merge } from './lib/merge.js';
 export const PAGES = ['setup', 'items', 'result'];
 
 const sheet = ref(emptyState());
-const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', loadError: false, toast: '' });
+const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', openItem: 0, closedPools: [], loadError: false, toast: '' });
 // The shared sheet, if the page shows one. `ready`: its contents have arrived.
 const SHARE_API = import.meta.env.VITE_SHARE_API ?? '';
 const shared = reactive({ available: !!SHARE_API, busy: false, secret: '', ready: false, status: '', exp: 0 });
@@ -46,6 +46,10 @@ function setLang(code) {
     localStorage.setItem(LANG_KEY, code);
   } catch { /* see above */ }
 }
+
+// A wallet has the same colour everywhere, by its place in the list.
+const COLORS = ['#ffd84d', '#8fe3c0', '#ffb3c7', '#a9d4ff', '#ffbe85', '#d3c1ff', '#c9e27a', '#9fe0e6'];
+const walletColor = (id) => COLORS[Math.max(0, sheet.value.wallets.findIndex((w) => w.id === id)) % COLORS.length];
 
 const t = computed(() => translator(lang.value));
 const idx = computed(() => buildIndex(sheet.value));
@@ -232,6 +236,8 @@ async function openSheet(next) {
   restore(next);
   clearUndo();
   view.panel = '';
+  view.openItem = 0;
+  view.closedPools = [];
   goPage(next.wallets.length ? 'items' : 'setup');
   await save();
   if (leaving) toast(t.value('newSheetDone'));
@@ -279,6 +285,12 @@ function wname(w) {
   return w?.name || w?.people.map((p) => p.name).filter(Boolean).join(', ') || `#${w?.id}`;
 }
 
+function payMethods(w) {
+  const l = PAY_METHODS.filter((m) => (m === 'cash' ? w.cash : w[m]));
+  l.sort((a, b) => (b === w.pref) - (a === w.pref));
+  return l.map((m) => ({ m, label: t.value(m), value: m === 'cash' ? '' : w[m], pref: m === w.pref }));
+}
+
 const walletLabel = (id) => wname(idx.value.wallets.get(id));
 
 const walletOptions = () => sheet.value.wallets.map((w) => ({ value: w.id, label: wname(w) }));
@@ -309,6 +321,7 @@ function giftless(pool) {
   return sheet.value.wallets.flatMap((w) => w.people).filter((p) => !have.has(p.id));
 }
 
+const dayText = (d) => (d ? new Intl.DateTimeFormat(lang.value, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
 const today = () => new Date().toLocaleDateString('sv'); // the local day as YYYY-MM-DD
 
 const nextId = (s) => (shared.secret ? randomId() : newId(s));
@@ -319,6 +332,7 @@ const add = {
     const w = { id: nextId(s), name: '', people: [], cash: false, acct: '', rev: '', other: '', pref: '' };
     w.people.push({ id: nextId(s), name: '', kid: false });
     s.wallets.push(w);
+    view.openItem = w.id;
     view.page = 'setup'; // the first wallet would leave the setup page
   },
   person(w) {
@@ -333,27 +347,32 @@ const add = {
   gift(pool, kid = 0) {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, over: '', among: [] });
+    view.openItem = s.items.at(-1).id;
   },
   gifts(pool, people) {
     for (const p of people) add.gift(pool, p.id);
+    view.openItem = 0;
   },
   expense() {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'e', name: '', paid: [], by: 0, amount: 0, among: s.wallets.map((w) => w.id), mode: '', wt: {}, ex: {} });
+    view.openItem = s.items.at(-1).id;
   },
   debt() {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'd', name: '', paid: [], from: 0, to: 0, amount: 0 });
+    view.openItem = s.items.at(-1).id;
   },
   payment(from = 0, to = 0, amount = 0) {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount, date: today() });
+    if (!amount) view.openItem = s.items.at(-1).id;
   },
 };
 
 export function useStore() {
   return {
-    sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
+    walletColor, dayText, payMethods, sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
     setLang, undo, redo, save, load, shareUrl, copy, toast, goPage,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, giftless, add,
     shared, publish, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,

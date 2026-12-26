@@ -6,7 +6,7 @@ import { exampleState, normalize } from '../src/lib/state.js';
 
 test('state survives the URL round trip', async () => {
   const s = exampleState();
-  s.simplify = false;
+  s.simplify = true;
   s.cur = 'EUR';
   s.pools[0].per = 0;
   s.pools.push({ id: 98, name: 'Teachers', per: 2000, own: true, out: [6], mode: 'p', price: 7367, by: 1 });

@@ -1,27 +1,32 @@
 <script setup>
 import { computed } from 'vue';
-import AmountInput from './AmountInput.vue';
-import PartySelect from './PartySelect.vue';
-import RemoveButton from './RemoveButton.vue';
-import { PAY_METHODS } from '../lib/state.js';
-import { balances, transfers, itemShares, decimalsFor, toUnits } from '../lib/calc.js';
+import ItemShell from './ItemShell.vue';
+import Receipt from './Receipt.vue';
+import SendReceipts from './SendReceipts.vue';
+import { balances, receipts, transfers, itemShares, decimalsFor, toUnits } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
-const { sheet, view, idx, lang, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
+const { sheet, view, idx, dayText, payMethods, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
 
 const focus = computed(() => (idx.value.wallets.has(view.me) ? view.me : 0));
 const bal = computed(() => balances(sheet.value).bal);
 const list = computed(() => transfers(sheet.value).filter((tr) => !focus.value || tr.from === focus.value || tr.to === focus.value));
+const slips = computed(() => receipts(sheet.value).filter((r) => !focus.value || r.from === focus.value || r.to === focus.value));
+const counts = computed(() => ({ merged: transfers({ ...sheet.value, simplify: true }).length, pairs: transfers({ ...sheet.value, simplify: false }).length }));
+// One payer can have several receipts, so a line with the name tells the payers apart.
+const payers = computed(() => {
+  const out = [];
+  for (const r of slips.value) {
+    if (out.at(-1)?.from !== r.from) out.push({ from: r.from, list: [], total: 0 });
+    out.at(-1).list.push(r);
+    out.at(-1).total += r.total;
+  }
+  // Shown for one wallet: what it pays comes first, then who pays to it.
+  out.sort((a, b) => (b.from === focus.value) - (a.from === focus.value));
+  return out;
+});
 const shown = computed(() => (focus.value ? [idx.value.wallets.get(focus.value)] : sheet.value.wallets));
 const payments = computed(() => sheet.value.items.filter((it) => it.t === 'p'));
-
-function payMethods(w) {
-  const l = PAY_METHODS.filter((m) => (m === 'cash' ? w.cash : w[m]));
-  l.sort((a, b) => (b === w.pref) - (a === w.pref));
-  return l.map((m) => ({ m, label: t.value(m), value: m === 'cash' ? '' : w[m], pref: m === w.pref }));
-}
-
-const dayText = (d) => (d ? new Intl.DateTimeFormat(lang.value, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
 
 function itemLabel(it) {
   if (it.t === 'g') {
@@ -64,15 +69,22 @@ function summaryText() {
   return lines.join('\n');
 }
 
-const markPaid = (tr) => add.payment(tr.from, tr.to, tr.units / 10 ** decimalsFor(sheet.value.cur));
 const print = () => window.print();
 const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.value('linkCopied')));
 </script>
 
 <template>
   <section class="settle">
+    <h2>{{ focus ? t('settleFor', { name: wname(idx.wallets.get(focus)) }) : t('settle') }}</h2>
     <div class="row wrap settlehead">
-      <h2 class="grow">{{ focus ? t('settleFor', { name: wname(idx.wallets.get(focus)) }) : t('settle') }}</h2>
+      <!-- stored in the project, so everyone who opens it gets the same transfers -->
+      <label class="field inline">
+        <span class="lbl">{{ t('settleMode') }}</span>
+        <select v-model="sheet.simplify">
+          <option :value="false">{{ t('modePairs') }}</option>
+          <option :value="true">{{ t('modeMerged') }}</option>
+        </select>
+      </label>
       <label class="field inline">
         <span class="lbl">{{ t('showFor') }}</span>
         <select v-model.number="view.me">
@@ -81,27 +93,18 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
         </select>
       </label>
     </div>
-    <template v-if="!focus">
-      <label class="check"><input v-model="sheet.simplify" type="checkbox" /> {{ t('simplify') }}</label>
-      <p v-if="!sheet.simplify" class="muted small">{{ t('simplifyOff') }}</p>
-    </template>
+    <p v-if="list.length" class="muted small">{{ sheet.simplify ? t(counts.merged < counts.pairs ? 'simplifyOnLess' : 'simplifyOn', counts) : t('simplifyOff', counts) }}</p>
+    <p v-if="list.length" class="notice small noprint">⚠️ {{ t('settleModeKeep') }}</p>
 
-    <ul v-if="list.length" class="transfers">
-      <li v-for="tr in list" :key="`${tr.from}>${tr.to}`" class="card">
-        <div class="row wrap">
-          <strong class="grow">{{ wname(idx.wallets.get(tr.from)) }} → {{ wname(idx.wallets.get(tr.to)) }}</strong>
-          <span class="num big">{{ money(tr.units) }}</span>
+    <template v-if="slips.length">
+      <template v-for="g in payers" :key="g.from">
+        <div class="payerline">
+          <h3 class="grow">{{ wname(idx.wallets.get(g.from)) }}<small>{{ t('receiptCount', { n: g.list.length }) }}, {{ money(g.total) }}</small></h3>
+          <SendReceipts v-if="!focus || g.from === focus" :receipts="g.list" />
         </div>
-        <div class="row wrap payrow">
-          <ul class="methods grow">
-            <li v-for="p in payMethods(idx.wallets.get(tr.to))" :key="p.m" :class="{ pref: p.pref }">
-              {{ p.label }}<template v-if="p.value">: <code>{{ p.value }}</code></template><template v-if="p.pref"> ★</template>
-            </li>
-          </ul>
-          <button type="button" @click="markPaid(tr)">{{ t('markPaid') }}</button>
-        </div>
-      </li>
-    </ul>
+        <div class="receipts"><Receipt v-for="r in g.list" :key="`${r.from}.${r.to}`" :receipt="r" /></div>
+      </template>
+    </template>
     <p v-else class="ok">{{ t('allSettled') }}</p>
     <div class="row wrap noprint">
       <button type="button" @click="copy(summaryText(), t('textCopied'))">{{ t('copyText') }}</button>
@@ -112,17 +115,8 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
   <section>
     <h2>{{ t('payments') }}</h2>
     <p class="muted small">{{ t('paymentsHelp') }}</p>
-    <div v-for="p in payments" :key="p.id" class="card item">
-      <div class="fields">
-        <label class="field"><span class="lbl">{{ t('payFrom') }}</span><PartySelect v-model="p.from" :options="walletOptions()" /></label>
-        <label class="field"><span class="lbl">{{ t('payTo') }}</span><PartySelect v-model="p.to" :options="walletOptions()" /></label>
-        <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="p.amount" /></label>
-        <label class="field"><span class="lbl">{{ t('payDate') }}</span><input v-model="p.date" type="date" /></label>
-        <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="p.name" type="text" :placeholder="t('namePh')" /></label>
-      </div>
-      <RemoveButton :item="p" />
-    </div>
-    <button type="button" class="link" @click="add.payment()">+ {{ t('addPayment') }}</button>
+    <div v-if="payments.length" class="shells"><ItemShell v-for="p in payments" :key="p.id" :item="p" /></div>
+    <button type="button" @click="add.payment()">+ {{ t('addPayment') }}</button>
   </section>
 
   <section>

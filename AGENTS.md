@@ -28,6 +28,8 @@ for the concepts and the layout.
   in its own language.
 - **Tests:** `src/lib/` changes come with unit tests; a UI change keeps `npm run test:e2e` green on both the
   desktop and the phone project.
+- **Fixed scenarios:** a change of who pays whom comes with a case in `test/scenarios.js`, with the exact payments.
+- **Shared receipts stay valid:** marking one as paid must not change the amounts of the others.
 - **Example data stays invented:** no real names, accounts or amounts in the code, the tests or the docs.
 
 ## Names: page, code, link
@@ -43,6 +45,8 @@ The words on the page changed over time, the names in the code and in the link f
 | recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
 | bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |
 | overage covered by / a kereten felüli részt fizeti | `over` | `''` = the buyer's wallet, `'r'` = the recipient's, `'e'` = everyone, equally; links before `v: 3` had `split` |
+| who pays whom / ki kinek fizet | `simplify` | `false` = each pair settles its own debt (default), `true` = merged; links before `v: 3` without it are merged |
+| receipt / blokk | `receipts()` in `calc.js` | one per payer and receiver; its lines and moves add up to the total |
 | gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | |
 
 **The rules are in README.md, "How a gift is split"; the texts on the page must say the same.** The tests check the
@@ -57,7 +61,8 @@ A change of the rules starts in README.md, with its example, then `calc.js`, its
 One thing has one name on the page: the items page has "Shared gifts", "Shared expenses" and "Debts" (közös ajándékok,
 közös kiadások, tartozások). Gifts are in a "gift group" ("group" where the context is clear), never a "collection": that
 names our structure and sounds like collecting money. In Hungarian an expense is "kiadás", never "költség": "közös költség" is
-the monthly fee of a condominium.
+the monthly fee of a condominium. Money handed over is a "payment" (fizetés), never a "transfer" (utalás): it can be cash. "Paid" is
+"Fizetve".
 
 The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
 or that gifts are for children.
@@ -68,7 +73,12 @@ open project, then the page with its items. An action goes to the level it affec
 **Removing is a word at the end of what it removes** ("Remove gift group"), never a × in a corner, which reads as "close".
 A heading the user can rewrite is an `EditableTitle` (pencil and dashed line), a fixed one is a plain `h2`.
 A help text that explains a section stays under its heading, also when the section has items: it must not vanish on the first
-"Add". Whatever an "Add" button creates is a card of its own, never loose fields on the page.
+"Add". Whatever an "Add" button creates is a card or a line of its own, never loose fields on the page.
+
+**A closed item is plain text, an open one is edited in place:** its title gets the pencil and the dashed line only while it is
+open, and a new item opens with the cursor in its name.
+
+**Colours come from the variables in `app.css`,** with a value for the light and the dark mode; only a receipt is always white.
 
 **One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
 it is split. A setting that only sometimes has an effect (who covers the overage) is shown only then.

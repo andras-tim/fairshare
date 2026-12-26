@@ -1,15 +1,20 @@
 :root {
-  --bg: #f6f7f5;
+  --bg: #f2f5f3;
   --card: #fff;
-  --fg: #1d2420;
-  --muted: #65706a;
-  --line: #d9dfdb;
-  --accent: #2f7d5b;
+  --open: #f9fbfa; /* an open item */
+  --fg: #17201b;
+  --muted: #5c6761;
+  --line: #e1e7e3;
+  --rule: #c3cdc7; /* between the payers */
+  --accent: #1f6f50;
   --accent-fg: #fff;
-  --plus: #1f7a4c;
-  --minus: #b3402e;
+  --soft: #e1eee7; /* buttons */
+  --soft-fg: #175a40;
+  --plus: #1f6f50;
+  --minus: #a63a22;
   --warn: #9a6200;
-  --radius: 10px;
+  --radius: 18px;
+  --font: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,6 +26,10 @@
     --line: #34403a;
     --accent: #4fb386;
     --accent-fg: #0d1a14;
+    --open: #212824;
+    --rule: #45524b;
+    --soft: #2a3b32;
+    --soft-fg: #bfe5d0;
     --plus: #6fcf97;
     --minus: #f08a76;
     --warn: #e0b050;
@@ -31,9 +40,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.45 var(--font);
 }
-#app { max-width: 980px; margin: 0 auto; padding: 16px; }
+#app { max-width: 760px; margin: 0 auto; padding: 16px; }
 h1 { margin: 0; font-size: 1.6rem; color: var(--accent); }
 h2 { margin: 28px 0 4px; font-size: 1.25rem; }
 h3 { margin: 18px 0 6px; font-size: 1.05rem; }
@@ -78,8 +87,6 @@ button.small { font-size: 0.85rem; }
 .menulist p { margin: 4px 10px 6px; }
 .qr { width: min(100%, 320px); height: auto; display: block; margin: 0 auto 6px; image-rendering: pixelated; }
 button.link.rm { display: block; margin: 8px 0 0 auto; color: var(--minus); font-size: 0.9rem; }
-.payrow { align-items: flex-end; margin-top: 6px; }
-.payrow .methods { margin: 0; }
 .fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .parts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-width: 420px; }
 .parts li { display: flex; align-items: center; gap: 10px; }
@@ -159,12 +166,11 @@ summary b { color: var(--fg); font-weight: 600; } /* what the list after the col
   align-self: center;
 }
 .among { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.shares, .balances, .transfers, .methods { list-style: none; margin: 8px 0 0; padding: 0; }
+.shares, .balances { list-style: none; margin: 8px 0 0; padding: 0; }
 .shares li, .balances li { display: flex; align-items: center; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); }
 .shares li.done .num, .shares li.done .grow { text-decoration: line-through; color: var(--muted); }
 .shares li.self { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.big { font-size: 1.15rem; font-weight: 600; }
 .balances > li { display: block; }
 .balances summary { list-style: none; color: inherit; font-size: inherit; }
 .balances summary::-webkit-details-marker { display: none; }
@@ -178,10 +184,7 @@ summary b { color: var(--fg); font-weight: 600; } /* what the list after the col
 .next { margin: 24px 0 8px; text-align: right; }
 .balances li.plus > details > summary .num { color: var(--plus); }
 .balances li.minus > details > summary .num { color: var(--minus); }
-.methods li { font-size: 0.9rem; color: var(--muted); }
-.methods li.pref { color: var(--fg); font-weight: 600; }
 code { font-size: 0.9em; background: var(--bg); padding: 1px 4px; border-radius: 4px; user-select: all; }
-.settle .card { margin-bottom: 8px; }
 footer { margin: 32px 0 12px; }
 .toast {
   position: fixed;
@@ -218,7 +221,7 @@ footer { margin: 32px 0 12px; }
 }
 
 @media print {
-  .tabs, .appbar, .editable svg, button, footer, .settlehead select, .settlehead .lbl { display: none !important; }
+  .tabs, .appbar, .noprint, .editable svg, button, footer, .settlehead select, .settlehead .lbl { display: none !important; }
   body { background: #fff; color: #000; }
   .editable input[type="text"] { border: 0; }
   .card { break-inside: avoid; border-color: #999; }
@@ -226,5 +229,98 @@ footer { margin: 32px 0 12px; }
 .sharebox { margin: 10px 0 0; }
 .sharebox p { margin: 0 0 8px; }
 .sharebox .row { align-items: center; }
-.notice { border-left: 3px solid var(--warn); padding-left: 8px; }
 .sharebox a { color: var(--accent); }
+
+:is(input[type="text"], input[type="date"], select) { min-height: 42px; }
+.editable input[type="text"] { min-height: 0; background-color: transparent; }
+.editable input[type="text"]:focus { background-color: var(--card); color: var(--fg); }
+button:not(.icon, .link, .shead) { min-height: 44px; }
+.navicon, .shell svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.navicon { display: none; }
+
+/* the line of an item */
+.shells { margin: 10px 0; }
+.shead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 0; background: none; text-align: left; color: var(--fg); }
+.badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; border-radius: 12px; font-weight: 700; }
+.stext { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.ssub { font-size: 0.85rem; color: var(--muted); }
+.samount { font-weight: 700; }
+.sflag { flex-basis: 100%; font-size: 0.85rem; color: var(--minus); }
+.sbar { flex-basis: 100%; height: 8px; border-radius: 4px; background: #ff7a59; overflow: hidden; }
+.sflag.ok { color: var(--muted); font-weight: 400; }
+.sbar.under { background: var(--line); }
+.sbar i { display: block; height: 100%; background: var(--accent); }
+.sbody { padding: 0 14px 14px; }
+.sbody > .card { margin: 0; border: 0; padding: 4px 0 0; background: none; box-shadow: none; border-radius: 0; }
+.sbody > .item { padding-right: 0; }
+.sbody .item > .fields { margin-bottom: 8px; }
+
+/* open: the title is written in place, and the arrow collapses it */
+div.shead { cursor: pointer; }
+div.shead::after { content: none !important; }
+.stext .editable { padding: 2px 0 6px; }
+.shell .editable svg { width: 20px; height: 20px; stroke: var(--accent); }
+.editable input.strong { font-weight: 700; }
+.phead { display: flex; align-items: flex-start; gap: 8px; }
+.chev { order: 3; flex: none; margin-right: -12px; min-width: 32px; min-height: 32px; padding: 0; color: var(--muted); font-size: 1.4rem; line-height: 1; transform: rotate(90deg); }
+.pool.closed > .shead { padding-inline: 0; }
+
+/* The look: white cards on a grey page, soft green buttons, and a colour for each wallet. */
+.shells { background: var(--card); border-radius: 18px; overflow: hidden; }
+.shell + .shell { border-top: 1px solid var(--line); }
+.shell.open { background: var(--open); }
+.shead::after { content: "›"; order: 3; color: var(--muted); font-size: 1.4rem; line-height: 1; }
+.shell.open > .shead::after { transform: rotate(90deg); }
+.sflag, .sbar { order: 4; margin-left: 50px; flex-basis: calc(100% - 50px); }
+.badge { background: var(--soft); color: var(--accent); }
+button:not(.icon, .link, .shead, .tabs button, .menulist button, .primary) { border: 0; border-radius: 22px; background: var(--soft); color: var(--soft-fg); font-weight: 600; }
+button.primary { border-radius: 22px; font-weight: 600; }
+.langs button.active { background: var(--accent); color: #fff; }
+.card { border-color: transparent; }
+.pool { margin: 14px 0 18px; padding: 14px 14px 16px; border-radius: 18px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.09); }
+.pool.closed { padding-block: 2px; }
+.pool .shells { margin-inline: -14px; border-block: 1px solid var(--line); border-radius: 0; }
+/* The menu is at the bottom only on a phone. */
+@media (max-width: 560px) {
+  #app { padding-bottom: 90px; }
+  .tabs { position: fixed; inset: auto 0 0; z-index: 20; margin: 0; padding: 0 max(12px, calc(50% - 300px)) env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); background: var(--card); }
+  .tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 9px 0; border: 0; font-size: 0.85rem; }
+}
+@media (min-width: 561px) {
+  .tabs { margin-bottom: 14px; }
+  .tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+}
+.navicon { display: block; }
+.toast { bottom: 84px; }
+
+.settlehead { gap: 8px 18px; margin-top: 8px; }
+.settlehead .field { min-width: 0; max-width: 100%; }
+.settlehead .field.inline select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.notice { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-left: 4px solid var(--warn); border-radius: 8px; background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+
+/* One receipt per payer, torn at the bottom. What the payer acts on is the largest: who it is for, the total, who gets it.
+   The labels are small capitals, the items are plain rows under the wallet that paid them. */
+.receipts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 26px 18px; align-items: start; margin: 18px 0 26px; }
+.payerline { display: flex; align-items: center; gap: 12px; margin: 30px 0 0; padding-top: 14px; border-top: 2px solid var(--rule); }
+.payerline h3 { margin: 0; font-size: 1.15rem; line-height: 1.3; }
+.payerline small { display: block; color: var(--muted); font-size: 0.9rem; font-weight: 400; }
+.payerline .menulist { right: 0; left: auto; }
+.receiptbox { min-width: 0; break-inside: avoid; }
+.receipt { margin-bottom: 12px; padding: 24px 22px 34px; color: #1c1c1a; font: 15px/1.45 "Courier Prime", "Courier New", monospace; background: linear-gradient(135deg, #fff 50%, transparent 50%) 0 100% / 14px 14px repeat-x, linear-gradient(225deg, #fff 50%, transparent 50%) 0 100% / 14px 14px repeat-x, linear-gradient(#fff, #fff) 0 0 / 100% calc(100% - 13px) no-repeat; filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.16)); }
+.receipt { --accent: #1f6f50; } /* always on white paper */
+.receipt p { margin: 0; }
+.receipt section { margin: 0; padding: 0; background: none; }
+.receipt .num { font-size: inherit; white-space: nowrap; word-spacing: -0.3em; }
+.receipt header { padding-bottom: 16px; color: inherit; text-align: center; }
+.receipt h3 { margin: 4px 0 0; font-size: 22px; line-height: 1.2; }
+.rcap { color: #6a6a63; font: 600 11.5px/1.5 var(--font); letter-spacing: 0.07em; text-transform: uppercase; }
+.receipt .rgroup { padding: 10px 0; border-top: 1px dashed #c4c4bd; }
+.rrow { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.receipt .rtotal { display: grid; justify-items: center; padding: 16px 0 14px; border-block: 2px solid #1c1c1a; }
+.receipt .rtotal .num { font-size: 32px; line-height: 1.15; }
+.receipt .rpay { padding-top: 16px; }
+.rname { font-size: 18px; }
+.receipt .rmethod { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 10px; margin-top: 4px; }
+.rmethod > span { grid-column: 1 / -1; grid-row: 2; white-space: nowrap; overflow-x: auto; }
+.receipt .rmethod button { font: 600 13px/1.4 var(--font); }
+.rmethod small { color: #6a6a63; font: 13px/1.4 var(--font); }

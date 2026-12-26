@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { itemShares, splitEven, splitWeighted, transfers, balances, receipts } from '../src/lib/calc.js';
-import { normalize, compact, exampleState } from '../src/lib/state.js';
+import { normalize, compact, emptyState, exampleState } from '../src/lib/state.js';
 
 const fam = (id, name, kids = []) => ({
   id, name, people: [{ id: id + 1, name: `${name} adult` }, ...kids.map((k, i) => ({ id: id + 2 + i, name: k, kid: true }))],
@@ -257,4 +257,13 @@ test('merged transfers: a payment leaves the transfers of the others as they wer
     const paid = { ...s, items: [...s.items, { id: 9999, t: 'p', from: tr.from, to: tr.to, amount: tr.units }] };
     assert.deepEqual(transfers(paid), plan.filter((x) => x !== tr));
   }
+});
+
+test('each pair settles its own debt by default; a link from before v3 stays merged', () => {
+  assert.equal(emptyState().simplify, false);
+  assert.equal(exampleState().simplify, false);
+  assert.equal(normalize({ v: 3 }).simplify, false);
+  assert.equal(normalize({ v: 2 }).simplify, true);
+  assert.equal(normalize({ v: 2, simplify: 0 }).simplify, false);
+  for (const simplify of [true, false]) assert.equal(normalize(compact({ ...exampleState(), simplify })).simplify, simplify);
 });

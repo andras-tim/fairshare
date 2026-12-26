@@ -1,16 +1,16 @@
 <script setup>
-// One gift pool: its settings (collapsed once it has gifts) and its gifts.
+// One gift pool: its settings (collapsed once it has gifts) and its gifts. The whole card can be closed to one line.
 import { computed } from 'vue';
 import AmountInput from './AmountInput.vue';
 import EditableTitle from './EditableTitle.vue';
 import MenuButton from './MenuButton.vue';
 import PartySelect from './PartySelect.vue';
-import GiftCard from './GiftCard.vue';
-import { poolWallets, decimalsFor, toUnits } from '../lib/calc.js';
+import ItemShell from './ItemShell.vue';
+import { itemShares, poolWallets, decimalsFor, toUnits } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ pool: { type: Object, required: true } });
-const { sheet, t, money, moneyOf, wname, walletOptions, add, giftless, removePool } = useStore();
+const { sheet, view, idx, t, money, moneyOf, wname, walletOptions, add, giftless, removePool } = useStore();
 const gifts = computed(() => sheet.value.items.filter((it) => it.t === 'g' && it.pool === props.pool.id));
 // Adults and children are told apart only where somebody is marked as a child.
 const giftOptions = computed(() => {
@@ -31,40 +31,55 @@ const budget = computed(() => {
   return t.value('budgetFor', { n, per: moneyOf(props.pool.per), total });
 });
 
+const closed = computed(() => view.closedPools.includes(props.pool.id));
+const toggle = () => (view.closedPools = closed.value ? view.closedPools.filter((x) => x !== props.pool.id) : [...view.closedPools, props.pool.id]);
+const total = computed(() => money(gifts.value.reduce((n, g) => n + toUnits(g.price || props.pool.price, decimalsFor(sheet.value.cur)), 0)));
+const missing = computed(() => gifts.value.filter((g) => itemShares(sheet.value, g, idx.value).error).length);
+
 function setIn(id, on) {
   props.pool.out = on ? props.pool.out.filter((x) => x !== id) : [...props.pool.out, id];
 }
 </script>
 
 <template>
-  <div class="card pool">
-    <EditableTitle v-model="pool.name" input-class="strong" :placeholder="t('poolNamePh')" :label="t('poolName')" />
-    <details :open="!gifts.length">
-      <summary>{{ budget }}</summary>
-      <div class="row wrap">
-        <label class="field">
-          <span class="lbl">{{ t('poolMode') }}</span>
-          <select v-model="pool.mode">
-            <option value="">{{ t('modeCap') }}</option>
-            <option value="p">{{ t('modePrice') }}</option>
-          </select>
-        </label>
-        <label v-if="pool.mode === 'p'" class="field"><span class="lbl">{{ t('unitPrice') }}</span><AmountInput v-model="pool.price" /></label>
-        <label v-else class="field"><span class="lbl">{{ t('perWallet') }}</span><AmountInput v-model="pool.per" /></label>
+  <div class="card pool" :class="{ closed }">
+    <button v-if="closed" type="button" class="shead" aria-expanded="false" @click="toggle">
+      <span class="stext"><strong>{{ pool.name || t('poolName') }}</strong><span class="ssub">{{ t('giftCount', { n: gifts.length }) }}</span></span>
+      <span class="num samount">{{ total }}</span>
+      <span v-if="missing" class="sflag">{{ t('unfinished', { n: missing }) }}</span>
+    </button>
+    <template v-else>
+      <div class="phead">
+        <EditableTitle v-model="pool.name" class="grow" input-class="strong" :placeholder="t('poolNamePh')" :label="t('poolName')" />
+        <button type="button" class="icon chev" :title="t('collapse')" :aria-label="t('collapse')" aria-expanded="true" @click="toggle">›</button>
       </div>
-      <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="pool.by" :options="[{ value: 0, label: t('recipient') }, ...walletOptions()]" :choose="false" /></label>
-      <div class="field">
-        <span class="lbl">{{ t('participants') }}</span>
+      <details :open="!gifts.length">
+        <summary>{{ budget }}</summary>
         <div class="row wrap">
-          <label v-for="w in sheet.wallets" :key="w.id" class="check">
-            <input type="checkbox" :checked="!pool.out.includes(w.id)" @change="setIn(w.id, $event.target.checked)" /> {{ wname(w) }}
+          <label class="field">
+            <span class="lbl">{{ t('poolMode') }}</span>
+            <select v-model="pool.mode">
+              <option value="">{{ t('modeCap') }}</option>
+              <option value="p">{{ t('modePrice') }}</option>
+            </select>
           </label>
+          <label v-if="pool.mode === 'p'" class="field"><span class="lbl">{{ t('unitPrice') }}</span><AmountInput v-model="pool.price" /></label>
+          <label v-else class="field"><span class="lbl">{{ t('perWallet') }}</span><AmountInput v-model="pool.per" /></label>
         </div>
-        <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
-      </div>
-      <button type="button" class="link rm" @click="removePool(pool)">{{ t('removePool') }}</button>
-    </details>
-    <GiftCard v-for="g in gifts" :key="g.id" :item="g" />
-    <MenuButton :label="t('addGift')" :note="t('giftGroupHelp')" :options="giftOptions" />
+        <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="pool.by" :options="[{ value: 0, label: t('recipient') }, ...walletOptions()]" :choose="false" /></label>
+        <div class="field">
+          <span class="lbl">{{ t('participants') }}</span>
+          <div class="row wrap">
+            <label v-for="w in sheet.wallets" :key="w.id" class="check">
+              <input type="checkbox" :checked="!pool.out.includes(w.id)" @change="setIn(w.id, $event.target.checked)" /> {{ wname(w) }}
+            </label>
+          </div>
+          <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
+        </div>
+        <button type="button" class="link rm" @click="removePool(pool)">{{ t('removePool') }}</button>
+      </details>
+      <div v-if="gifts.length" class="shells"><ItemShell v-for="g in gifts" :key="g.id" :item="g" /></div>
+      <MenuButton :label="t('addGift')" :note="t('giftGroupHelp')" :options="giftOptions" />
+    </template>
   </div>
 </template>

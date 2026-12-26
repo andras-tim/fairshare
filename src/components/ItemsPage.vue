@@ -1,8 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import PoolCard from './PoolCard.vue';
-import ExpenseCard from './ExpenseCard.vue';
-import DebtCard from './DebtCard.vue';
+import ItemShell from './ItemShell.vue';
 import { useStore } from '../store.js';
 
 const { sheet, t, add } = useStore();
@@ -19,7 +18,7 @@ async function addPool() {
 </script>
 
 <template>
-  <section ref="gifts">
+  <section ref="gifts" class="gifts">
     <h2>{{ t('giftPools') }}</h2>
     <p class="muted small">{{ t('giftPoolHelp') }}</p>
     <PoolCard v-for="p in sheet.pools" :key="p.id" :pool="p" />
@@ -29,14 +28,14 @@ async function addPool() {
   <section>
     <h2>{{ t('expenses') }}</h2>
     <p class="muted small">{{ t('expensesHelp') }}</p>
-    <ExpenseCard v-for="it in expenses" :key="it.id" :item="it" />
+    <div v-if="expenses.length" class="shells"><ItemShell v-for="it in expenses" :key="it.id" :item="it" /></div>
     <button type="button" @click="add.expense()">+ {{ t('addExpense') }}</button>
   </section>
 
   <section>
     <h2>{{ t('debts') }}</h2>
     <p class="muted small">{{ t('debtsHelp') }}</p>
-    <DebtCard v-for="it in debts" :key="it.id" :item="it" />
+    <div v-if="debts.length" class="shells"><ItemShell v-for="it in debts" :key="it.id" :item="it" /></div>
     <button type="button" @click="add.debt()">+ {{ t('addDebt') }}</button>
   </section>
 </template>

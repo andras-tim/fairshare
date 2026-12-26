@@ -14,6 +14,12 @@ import { useStore, PAGES } from './store.js';
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
 const { sheet, view, page, t, undoStack, redoStack, undo, redo, load, goPage, shared } = useStore();
 
+// The icons of the pages, in the order of PAGES.
+const NAV = [
+  'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3M17 13.5h.01',
+  'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  'M4 8h15l-4-4M20 16H5l4 4',
+];
 const togglePanel = (name) => (view.panel = view.panel === name ? '' : name);
 const appbar = ref(null);
 const onOutside = (e) => appbar.value.contains(e.target) || (view.panel = '');
@@ -79,7 +85,8 @@ onBeforeUnmount(() => {
       :disabled="!sheet.wallets.length && p !== 'setup'"
       @click="goPage(p)"
     >
-      {{ i + 1 }}. {{ t(`tab.${p}`) }}
+      <svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path :d="NAV[i]" /></svg>
+      <span>{{ t(`tab.${p}`) }}</span>
     </button>
   </nav>
 

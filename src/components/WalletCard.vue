@@ -23,7 +23,6 @@ function removePerson(p) {
 
 <template>
   <div class="card wallet">
-    <input v-model="wallet.name" type="text" class="strong" autocapitalize="words" :placeholder="t('walletName')" />
     <ul class="people">
       <li v-for="p in wallet.people" :key="p.id" class="row">
         <input v-model="p.name" type="text" class="grow" autocapitalize="words" :placeholder="t('personName')" />

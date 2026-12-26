@@ -59,7 +59,6 @@ function setPayer(id, on) {
   <div class="card item">
     <div class="fields">
       <label class="field wide"><span class="lbl">{{ t('giftFor') }}</span><PartySelect v-model="item.kid" :options="personOptions" :choose="false" /></label>
-      <label class="field grow"><span class="lbl">{{ t('giftWhat') }}</span><input v-model="item.name" type="text" :placeholder="t('giftWhatPh')" /></label>
       <label class="field"><span class="lbl">{{ t('price') }}</span><AmountInput v-model="item.price" :placeholder="pool.price ? String(pool.price) : undefined" /></label>
       <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="item.by" :options="buyerOptions" :choose="false" /></label>
     </div>

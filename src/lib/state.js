@@ -8,7 +8,7 @@ export function emptyState() {
     v: 3,
     title: '',
     cur: 'HUF',
-    simplify: true,
+    simplify: false,
     next: 1,
     wallets: [],
     pools: [],
@@ -72,7 +72,8 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return s;
   s.title = str(raw.title);
   s.cur = /^[A-Z]{3}$/.test(raw.cur) ? raw.cur : 'HUF';
-  s.simplify = raw.simplify !== false && raw.simplify !== 0;
+  // Links before v3 were merged unless they said otherwise.
+  s.simplify = raw.simplify === undefined ? !(raw.v >= 3) : !!raw.simplify;
   const seen = new Set();
   const uniq = (id) => (int(id) && !seen.has(id) ? (seen.add(id), id) : 0);
 
@@ -143,7 +144,7 @@ export function compact(state) {
   return {
     ...drop({ v: state.v, title: state.title, next: state.next }),
     ...(state.cur !== 'HUF' ? { cur: state.cur } : {}),
-    ...(state.simplify ? {} : { simplify: 0 }),
+    ...(state.simplify ? { simplify: 1 } : {}),
     wallets: state.wallets.map((w) => drop({ ...w, people: w.people.map((p) => drop({ ...p, kid: p.kid ? 1 : 0 })) })),
     pools: state.pools.map((p) => drop({ ...p, own: p.own ? 1 : 0 })),
     items: state.items.map((it) =>
@@ -160,6 +161,7 @@ export function expand(raw) {
 
 export function exampleState() {
   return normalize({
+    simplify: false,
     title: 'Christmas',
     cur: 'HUF',
     wallets: [

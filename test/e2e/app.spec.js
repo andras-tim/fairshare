@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 
 test.use({ locale: 'en-US' });
 
+const tab = (page, name) => page.locator('.tabs').getByRole('button', { name });
+// An item is a line until it is opened; one is open at a time.
+const open = (row) => row.locator('.shead').first().click();
+
 async function loadExample(page) {
   page.on('dialog', (d) => d.accept());
   await page.goto('./');
@@ -15,22 +19,24 @@ test('example, live typing and the URL round trip', async ({ page, browser }) =>
   await loadExample(page);
 
   // The edited field stays the same node while the page updates around it (keeps keyboard suggestions).
-  const price = page.locator('.card.item').first().locator('input.amount');
+  const gift = page.locator('.pool .shell').first();
+  await open(gift);
+  const price = gift.locator('input.amount');
   await price.fill('16000');
-  await expect(page.locator('.card.item').first().locator('.warn')).toContainText(/1\D?000/);
+  await expect(gift.locator('.warn')).toContainText(/1\D?000/);
   await price.pressSequentially('5,');
   await expect(price).toBeFocused();
   await expect(price).toHaveValue('160\u00a0005,');
   await price.fill('15000');
 
-  await page.getByRole('button', { name: '3. Result' }).click();
+  await tab(page, 'Result').click();
   await expect(page).toHaveURL(/view=result/);
-  const amounts = await page.locator('.transfers .big').allTextContents();
+  const amounts = await page.locator('.receipt .rtotal .num').allTextContents();
 
   const hu = await browser.newPage({ locale: 'hu-HU' });
   await hu.goto(page.url());
   await expect(hu.locator('h2').first()).toHaveText('Elszámolás');
-  expect((await hu.locator('.transfers .big').allTextContents()).map((s) => s.replace(/\D/g, ''))).toEqual(amounts.map((s) => s.replace(/\D/g, '')));
+  expect((await hu.locator('.receipt .rtotal .num').allTextContents()).map((s) => s.replace(/\D/g, ''))).toEqual(amounts.map((s) => s.replace(/\D/g, '')));
   expect(errors).toEqual([]);
 });
 
@@ -42,11 +48,14 @@ test('QR code, undo and the result of one wallet', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('.panel')).toHaveCount(0);
 
-  await page.getByRole('button', { name: '3. Result' }).click();
-  const simplify = page.getByRole('checkbox', { name: /Fewest transfers/ });
-  await simplify.uncheck();
+  await tab(page, 'Result').click();
+  const mode = page.getByLabel('Who pays whom');
+  await expect(mode.locator('option:checked')).toHaveText('everyone whom they owe');
+  const receipts = await page.locator('.receipt').count();
+  await mode.selectOption({ label: 'merged, fewer payments' });
+  expect(await page.locator('.receipt').count()).toBeLessThan(receipts);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(simplify).toBeChecked();
+  await expect(page.locator('.receipt')).toHaveCount(receipts);
 
   await page.getByLabel('Show for').selectOption({ label: 'Ivan' });
   await expect(page).toHaveURL(/me=\d+/);
@@ -54,12 +63,13 @@ test('QR code, undo and the result of one wallet', async ({ page }) => {
   await expect(page.locator('.balances > li')).toHaveCount(1);
 });
 
-test('marking every transfer paid settles everyone', async ({ page }) => {
+test('marking every receipt paid settles everyone', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: '3. Result' }).click();
-  const buttons = page.locator('.transfers').getByRole('button', { name: 'Mark as paid' });
+  await tab(page, 'Result').click();
+  const buttons = page.locator('.receiptbox').getByRole('button', { name: 'Paid', exact: true });
   while (await buttons.count()) await buttons.first().click();
   await expect(page.locator('.settle .ok')).toHaveText('Everyone is settled.');
+  await open(page.locator('.shells .shell').first());
   await expect(page.getByLabel('Date').first()).toHaveValue(await page.evaluate(() => new Date().toLocaleDateString('sv')));
 });
 
@@ -73,55 +83,57 @@ test('a second gift group, and only wallets wherever money comes from or goes to
   const addGift = pools.nth(1).getByRole('button', { name: 'Add gift' });
   await addGift.click();
   await pools.nth(1).getByRole('button', { name: 'For every child (3)' }).click();
-  await expect(pools.nth(1).locator('.item')).toHaveCount(3);
+  await expect(pools.nth(1).locator('.shell')).toHaveCount(3);
   await addGift.click();
   await expect(pools.nth(1).getByRole('button', { name: 'For every child (0)' })).toBeDisabled();
   await expect(pools.nth(1).getByRole('button', { name: 'For every adult (6)' })).toBeEnabled();
   await expect(pools.nth(1).getByRole('button', { name: 'For everyone (6)' })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(pools.nth(1).locator('.menulist')).toHaveCount(0);
-  await expect(pools.nth(0).locator('.item')).toHaveCount(3);
+  await expect(pools.nth(0).locator('.shell')).toHaveCount(3);
   await expect(pools.nth(1).locator('summary').first()).toContainText(/3,000/);
 
   const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
-  await expect(pools.nth(0).locator('.item').first().getByLabel('Bought by').first().locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", ...wallets.slice(1)]);
-  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by')).toHaveCount(0);
-  await pools.nth(0).locator('.item').first().getByLabel('Price').fill('14000');
-  await expect(pools.nth(0).locator('.item').first()).toContainText(/Under budget by .*1,000/);
-  await pools.nth(0).locator('.item').first().getByLabel('Price').fill('16000');
-  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(['Anna & Ben (buyer and recipient)', 'everyone, equally']);
-  await pools.nth(0).locator('.item').first().getByLabel('Bought by').selectOption({ label: 'Ivan' });
-  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Ivan (buyer's wallet)", "Anna & Ben (recipient's wallet)", 'everyone, equally']);
-  await pools.nth(0).locator('.item').first().getByLabel('Bought by').selectOption({ index: 0 });
+  await open(pools.nth(0).locator('.shell').first());
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Bought by').first().locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", ...wallets.slice(1)]);
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by')).toHaveCount(0);
+  await pools.nth(0).locator('.shell').first().getByLabel('Price').fill('14000');
+  await expect(pools.nth(0).locator('.shell').first()).toContainText(/Under budget by .*1,000/);
+  await pools.nth(0).locator('.shell').first().getByLabel('Price').fill('16000');
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(['Anna & Ben (buyer and recipient)', 'everyone, equally']);
+  await pools.nth(0).locator('.shell').first().getByLabel('Bought by').selectOption({ label: 'Ivan' });
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Ivan (buyer's wallet)", "Anna & Ben (recipient's wallet)", 'everyone, equally']);
+  await pools.nth(0).locator('.shell').first().getByLabel('Bought by').selectOption({ index: 0 });
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
-  for (const label of ['Paid by', 'Who owes', 'To whom']) {
+  for (const [label, name] of [['Paid by', 'Dinner'], ['Who owes', 'Concert ticket'], ['To whom', 'Concert ticket']]) {
+    if (!(await page.getByLabel(label).count())) await open(page.locator('.shell', { hasText: name }));
     await expect(page.getByLabel(label).first().locator('option:not([disabled])')).toHaveText(wallets);
   }
 
   await pools.nth(1).locator('summary').first().click();
   await pools.nth(1).getByRole('button', { name: 'Remove gift group' }).click();
   await expect(pools).toHaveCount(1);
-  await expect(page.locator('.pool .item')).toHaveCount(3);
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.pool .item')).toHaveCount(6);
+  await expect(page.locator('.pool .shell')).toHaveCount(6);
 });
 
 test('the picked language is remembered, only after the switch is used', async ({ page }) => {
-  const title = page.getByRole('button', { name: /^1\. / });
+  const title = page.locator('.tabs button').first();
   const saved = () => page.evaluate(() => localStorage.length);
   await page.goto('./#lang=hu');
-  await expect(title).toHaveText('1. Pénztárcák');
+  await expect(title).toHaveText('Pénztárcák');
   expect(await saved()).toBe(0);
   await page.getByRole('button', { name: 'Nyelv: magyar' }).click();
   await expect(page.locator('.menulist button')).toHaveText(['GB', 'HU']);
   await page.getByRole('button', { name: 'English', exact: true }).click();
-  await expect(title).toHaveText('1. Wallets');
+  await expect(title).toHaveText('Wallets');
   await expect(page).not.toHaveURL(/lang=/);
   await page.getByRole('button', { name: 'Language: English' }).click();
   await page.getByRole('button', { name: 'magyar', exact: true }).click();
   await page.goto('about:blank');
   await page.goto('./');
-  await expect(title).toHaveText('1. Pénztárcák');
+  await expect(title).toHaveText('Pénztárcák');
 });
 
 test('a shared project follows the edits of everyone, and a copy of it can be kept', async ({ page, browser }) => {
@@ -143,7 +155,8 @@ test('a shared project follows the edits of everyone, and a copy of it can be ke
   await expect(title(other)).toHaveValue('Christmas');
 
   // Both edit at once: another field each.
-  const price = (p) => p.locator('.pool .item').first().locator('input.amount');
+  const price = (p) => p.locator('.pool .shell').first().locator('input.amount');
+  for (const p of [page, other]) await open(p.locator('.pool .shell').first());
   await title(page).fill('Christmas 2027');
   await price(other).fill('16000');
   await expect(price(page)).toHaveValue('16\u00a0000', { timeout: 15000 });
@@ -157,6 +170,7 @@ test('a shared project follows the edits of everyone, and a copy of it can be ke
 
   const [copy] = await Promise.all([other.waitForEvent('popup'), other.getByRole('link', { name: 'Mentés saját linkbe' }).click()]);
   await expect(copy).toHaveURL(/#s=/);
+  await open(copy.locator('.pool .shell').first());
   await expect(price(copy)).toHaveValue('16\u00a0000');
   await expect(copy.locator('.sharebox')).toHaveCount(0);
 
@@ -177,23 +191,23 @@ test('a new project with the same wallets keeps the gift groups, and the old one
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('button', { name: 'Same wallets, no items' }).click();
   await expect(page.locator('.pool')).toHaveCount(1);
-  await expect(page.locator('.item')).toHaveCount(0);
-  await page.getByRole('button', { name: '1. Wallets' }).click();
-  await expect(page.locator('.wallet')).toHaveCount(4);
+  await expect(page.locator('.pool .shell, section > .shells > .shell')).toHaveCount(0);
+  await tab(page, 'Wallets').click();
+  await expect(page.locator('.shell')).toHaveCount(4);
   await page.goBack();
-  await page.getByRole('button', { name: '2. Items' }).click();
-  await expect(page.locator('.item')).toHaveCount(5);
+  await tab(page, 'Items').click();
+  await expect(page.locator('.pool .shell, section > .shells > .shell')).toHaveCount(5);
 });
 
 test('a template link starts a new project with the same wallets', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: '1. Wallets' }).click();
+  await tab(page, 'Wallets').click();
   await page.getByRole('button', { name: 'Save as a template' }).click();
   const [fresh] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Template: Christmas' }).click()]);
   await expect(fresh.locator('.pool')).toHaveCount(1);
-  await expect(fresh.locator('.item')).toHaveCount(0);
-  await fresh.getByRole('button', { name: '1. Wallets' }).click();
-  await expect(fresh.locator('.wallet')).toHaveCount(4);
+  await expect(fresh.locator('.shell')).toHaveCount(0);
+  await tab(fresh, 'Wallets').click();
+  await expect(fresh.locator('.shell')).toHaveCount(4);
 });
 
 test('a click right after typing is an undo step of its own', async ({ page }) => {
@@ -210,7 +224,7 @@ test('a click right after typing is an undo step of its own', async ({ page }) =
   });
   await expect(page.locator('.pool')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.pool .item')).toHaveCount(3);
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
   await expect(page.locator('input.title')).toHaveValue('Typed more');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('input.title')).toHaveValue('Christmas');
@@ -221,33 +235,36 @@ test('a project of colleagues from scratch, without children', async ({ page }) 
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('./');
   await page.getByRole('button', { name: 'Add wallet' }).click();
-  await expect(page.locator('.tabs .active')).toHaveText('1. Wallets');
+  await expect(page.locator('.tabs .active')).toHaveText('Wallets');
   await page.getByRole('button', { name: 'Add wallet' }).click();
-  await page.getByPlaceholder('Wallet name').first().fill('Kim');
-  await page.getByPlaceholder('Wallet name').last().fill('Lee & Max');
-  await page.locator('.wallet').last().getByRole('button', { name: 'Add person' }).click();
-  await expect(page.locator('.wallet').last().locator('.people li')).toHaveCount(2);
-  await page.getByRole('button', { name: '2. Items' }).click();
+  await page.getByPlaceholder('Wallet name').fill('Lee & Max');
+  await open(page.locator('.shell').first());
+  await page.getByPlaceholder('Wallet name').fill('Kim');
+  await open(page.locator('.shell').last());
+  await page.locator('.shell').last().getByRole('button', { name: 'Add person' }).click();
+  await expect(page.locator('.shell').last().locator('.people li')).toHaveCount(2);
+  await tab(page, 'Items').click();
 
   await page.getByRole('button', { name: 'Add gift group' }).click();
   await page.locator('.pool').getByRole('button', { name: 'Add gift' }).click();
   await expect(page.locator('.menulist button')).toHaveText(['For one person', 'For everyone (3)']);
   await page.getByRole('button', { name: 'For everyone (3)' }).click();
-  await expect(page.locator('.pool .item')).toHaveCount(3);
-  await expect(page.locator('.pool .item select').first().locator('option:checked')).toHaveText('Kim');
-  await page.locator('.pool .item').first().locator('input.amount').fill('5000');
-  await page.getByRole('button', { name: '3. Result' }).click();
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
+  await open(page.locator('.pool .shell').first());
+  await expect(page.locator('.pool .shell select').first().locator('option:checked')).toHaveText('Kim');
+  await page.locator('.pool .shell').first().locator('input.amount').fill('5000');
+  await tab(page, 'Result').click();
   await page.locator('.balances summary').first().click();
   await expect(page.locator('.balances .lines').first()).toContainText('Gift: Kim');
-  await page.getByRole('button', { name: '2. Items' }).click();
+  await tab(page, 'Items').click();
 
   // An empty project starts at the wallets, and undo cannot bring the old one into it.
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('button', { name: 'Empty project' }).click();
-  await expect(page.locator('.wallet')).toHaveCount(0);
+  await expect(page.locator('.shell')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
   await page.goBack();
-  await expect(page.locator('.pool .item')).toHaveCount(3);
+  await expect(page.locator('.pool .shell')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
 
@@ -262,19 +279,40 @@ test('calendars: one price, one buyer, other wallets pay for each', async ({ pag
   for (const who of ['Helen', 'Eve']) {
     await pool.getByRole('button', { name: 'Add gift' }).click();
     await pool.getByRole('button', { name: 'For one person' }).click();
-    await pool.locator('.item').last().locator('select').first().selectOption({ label: who });
+    await pool.locator('.shell').last().locator('select').first().selectOption({ label: who });
   }
-  const [helen, eve] = [pool.locator('.item').first(), pool.locator('.item').last()];
-  await expect(helen).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Eve & Frank, Ivan/);
+  const [helen, eve] = [pool.locator('.shell').first(), pool.locator('.shell').last()];
   await expect(eve).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Grandma Helen, Ivan/);
+  await open(helen);
+  await expect(helen).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Eve & Frank, Ivan/);
   await expect(helen.getByLabel('Overage covered by')).toHaveCount(0);
 
   await helen.locator('summary').first().click();
   await helen.getByRole('checkbox', { name: 'Eve & Frank' }).first().uncheck();
   await expect(helen).toContainText(/Split 2 ways, .*3,000.* each: Anna & Ben, Ivan/);
-  await expect(eve).toContainText('Split 3 ways');
+  await expect(eve).toContainText('split 3 ways');
   await helen.locator('summary').last().click();
   await expect(helen.locator('.shares .num').first()).toHaveText(/3,000/);
   await helen.getByRole('button', { name: 'Same as in the group' }).click();
   await expect(helen).toContainText('Split 3 ways');
+});
+
+test('receipts of a payer are handed over as text and as a picture, with nothing loaded from elsewhere', async ({ page, context }) => {
+  const foreign = [];
+  page.on('request', (r) => /^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(r.url()) || foreign.push(r.url()));
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => ['share', 'canShare'].forEach((k) => Object.defineProperty(navigator, k, { value: undefined })));
+  await loadExample(page);
+  await tab(page, 'Result').click();
+  const line = page.locator('.payerline').first();
+  const send = async (how) => {
+    await line.getByRole('button', { name: 'Share' }).click();
+    await line.getByRole('button', { name: how }).click();
+  };
+  await send('As text');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Christmas: Eve & Frank\nTo pay: /);
+  await send('As a picture');
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toContain('image/png');
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')))).toEqual(expect.arrayContaining(['Figtree', 'Courier Prime']));
+  expect(foreign).toEqual([]);
 });

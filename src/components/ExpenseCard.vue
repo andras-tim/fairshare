@@ -22,8 +22,6 @@ function weight(p, text) {
 <template>
   <div class="card item">
     <div class="fields">
-      <span class="tag">{{ t('expense') }}</span>
-      <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="item.name" type="text" :placeholder="t('namePh')" /></label>
       <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="item.amount" /></label>
       <label class="field"><span class="lbl">{{ t('paidBy') }}</span><PartySelect v-model="item.by" :options="walletOptions()" /></label>
     </div>
