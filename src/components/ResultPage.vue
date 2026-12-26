@@ -84,7 +84,46 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
       <p v-if="!sheet.simplify" class="muted small">{{ t('simplifyOff') }}</p>
     </template>
 
-    <h3>{{ t('balance') }}</h3>
+    <ul v-if="list.length" class="transfers">
+      <li v-for="tr in list" :key="`${tr.from}>${tr.to}`" class="card">
+        <div class="row wrap">
+          <strong class="grow">{{ wname(idx.wallets.get(tr.from)) }} → {{ wname(idx.wallets.get(tr.to)) }}</strong>
+          <span class="num big">{{ money(tr.units) }}</span>
+        </div>
+        <div class="row wrap payrow">
+          <ul class="methods grow">
+            <li v-for="p in payMethods(idx.wallets.get(tr.to))" :key="p.m" :class="{ pref: p.pref }">
+              {{ p.label }}<template v-if="p.value">: <code>{{ p.value }}</code></template><template v-if="p.pref"> ★</template>
+            </li>
+          </ul>
+          <button type="button" @click="markPaid(tr)">{{ t('markPaid') }}</button>
+        </div>
+      </li>
+    </ul>
+    <p v-else class="ok">{{ t('allSettled') }}</p>
+    <div class="row wrap noprint">
+      <button type="button" @click="copy(summaryText(), t('textCopied'))">{{ t('copyText') }}</button>
+      <button type="button" @click="print">{{ t('print') }}</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>{{ t('payments') }}</h2>
+    <p v-if="!payments.length" class="muted">{{ t('paymentsHelp') }}</p>
+    <div v-for="p in payments" :key="p.id" class="card item">
+      <div class="fields">
+        <label class="field"><span class="lbl">{{ t('payFrom') }}</span><PartySelect v-model="p.from" :options="walletOptions()" /></label>
+        <label class="field"><span class="lbl">{{ t('payTo') }}</span><PartySelect v-model="p.to" :options="walletOptions()" /></label>
+        <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="p.amount" /></label>
+        <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="p.name" type="text" :placeholder="t('namePh')" /></label>
+      </div>
+      <RemoveButton :item="p" />
+    </div>
+    <button type="button" class="link" @click="add.payment()">+ {{ t('addPayment') }}</button>
+  </section>
+
+  <section>
+    <h2>{{ t('balance') }}</h2>
     <p class="muted small">{{ t('balanceHelp') }}</p>
     <ul class="balances">
       <li v-for="w in shown" :key="w.id" :class="{ plus: bal.get(w.id) > 0, minus: bal.get(w.id) < 0 }">
@@ -109,41 +148,5 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
         </details>
       </li>
     </ul>
-
-    <h3>{{ t('transfers') }}</h3>
-    <ul v-if="list.length" class="transfers">
-      <li v-for="tr in list" :key="`${tr.from}>${tr.to}`" class="card">
-        <div class="row wrap">
-          <strong class="grow">{{ wname(idx.wallets.get(tr.from)) }} → {{ wname(idx.wallets.get(tr.to)) }}</strong>
-          <span class="num big">{{ money(tr.units) }}</span>
-          <button type="button" @click="markPaid(tr)">{{ t('markPaid') }}</button>
-        </div>
-        <ul class="methods">
-          <li v-for="p in payMethods(idx.wallets.get(tr.to))" :key="p.m" :class="{ pref: p.pref }">
-            {{ p.label }}<template v-if="p.value">: <code>{{ p.value }}</code></template><template v-if="p.pref"> ★</template>
-          </li>
-        </ul>
-      </li>
-    </ul>
-    <p v-else class="ok">{{ t('allSettled') }}</p>
-    <div class="row wrap noprint">
-      <button type="button" @click="copy(summaryText(), t('textCopied'))">{{ t('copyText') }}</button>
-      <button type="button" @click="print">{{ t('print') }}</button>
-    </div>
-  </section>
-
-  <section>
-    <h2>{{ t('payments') }}</h2>
-    <p class="muted">{{ t('paymentsHelp') }}</p>
-    <div v-for="p in payments" :key="p.id" class="card item">
-      <RemoveButton :item="p" />
-      <div class="fields">
-        <label class="field"><span class="lbl">{{ t('payFrom') }}</span><PartySelect v-model="p.from" :options="walletOptions()" /></label>
-        <label class="field"><span class="lbl">{{ t('payTo') }}</span><PartySelect v-model="p.to" :options="walletOptions()" /></label>
-        <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="p.amount" /></label>
-        <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="p.name" type="text" :placeholder="t('namePh')" /></label>
-      </div>
-    </div>
-    <button type="button" class="link" @click="add.payment()">+ {{ t('addPayment') }}</button>
   </section>
 </template>

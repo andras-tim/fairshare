@@ -14,7 +14,6 @@ const res = computed(() => itemShares(sheet.value, props.item, idx.value));
 
 <template>
   <div class="card item">
-    <RemoveButton :item="item" />
     <div class="fields">
       <span class="tag">{{ t('debt') }}</span>
       <label class="field"><span class="lbl">{{ t('debtFrom') }}</span><PartySelect v-model="item.from" :options="walletOptions()" /></label>
@@ -23,5 +22,6 @@ const res = computed(() => itemShares(sheet.value, props.item, idx.value));
       <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="item.amount" /></label>
     </div>
     <SharesList :item="item" :res="res" />
+    <RemoveButton :item="item" />
   </div>
 </template>

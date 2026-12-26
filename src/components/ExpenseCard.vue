@@ -21,7 +21,6 @@ function weight(p, text) {
 
 <template>
   <div class="card item">
-    <RemoveButton :item="item" />
     <div class="fields">
       <span class="tag">{{ t('expense') }}</span>
       <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="item.name" type="text" :placeholder="t('namePh')" /></label>
@@ -58,5 +57,6 @@ function weight(p, text) {
       </li>
     </ul>
     <SharesList :item="item" :res="res" />
+    <RemoveButton :item="item" />
   </div>
 </template>

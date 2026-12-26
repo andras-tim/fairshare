@@ -7,14 +7,14 @@ for the concepts and the layout.
 
 - Vue 3 single-file components with Vite, plain JavaScript (no TypeScript). `src/lib/` is framework-free logic,
   `src/components/` the UI, `src/store.js` the state.
-- `worker/` is the optional store of the shared sheets (Cloudflare Worker), with its own `package.json`.
+- `worker/` is the optional store of the shared projects (Cloudflare Worker), with its own `package.json`.
 - `test/` holds the unit tests of `src/lib/`, `test/e2e/` the Playwright tests.
 
 ## Rules
 
 - **Few dependencies:** `vue` is the only runtime dependency; dev dependencies stay few, widely used and pinned
   to exact versions in `package-lock.json`. No CDNs or external requests: the Content-Security-Policy of the build
-  (`vite.config.js`) allows only `'self'` and the store of the shared sheets.
+  (`vite.config.js`) allows only `'self'` and the store of the shared projects.
 - **Standard Vue:** state through the store and `v-model`, no hand-made DOM manipulation. `src/lib/` does not import
   Vue, so its unit tests run without any dependency.
 - **Fast CI:** the whole pipeline stays around a minute; no browser download (Playwright uses the installed Chrome).
@@ -22,7 +22,7 @@ for the concepts and the layout.
   compatible (new fields get defaults in `normalize()`), or it bumps `v` and keeps a decoder for the old version. Never
   rename or reuse a field.
 - **The store never learns the contents:** only encrypted data and the derived id leave the browser, and only for a
-  shared sheet. Never send, log or put into a query string the secret after `#r=`.
+  shared project. Never send, log or put into a query string the secret after `#r=`.
 - **Money in integer minor units** in `calc.js`; split remainders deterministically.
 - **Every UI string in `src/lib/i18n.js`,** in both `en` and `hu`. English is the base; each language block is written
   in its own language.
@@ -36,6 +36,7 @@ The words on the page changed over time, the names in the code and in the link f
 
 | on the page (en / hu) | code and link | note |
 |---|---|---|
+| project / projekt | `sheet` | the whole state; `openSheet()`, `newSheet` etc. mean a project |
 | wallet / pénztárca | `wallets` | the only source and target of money; people only make up a wallet |
 | collection / gyűjtés | `pools` | `mode`: `''` = equal parts, at most `per` per wallet, `'p'` = equal parts with no limit |
 | wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
@@ -57,6 +58,13 @@ One thing has one name on the page: the group is always a "collection" (never "g
 The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
 or that gifts are for children.
 
+**Three levels on the page:** the top bar acts on whole projects (new, share), under it are the name, undo and the menu of the
+open project, then the page with its items. An action goes to the level it affects.
+
+**Removing is a word at the end of what it removes** ("Remove collection"), never a × in a corner, which reads as "close".
+A heading the user can rewrite is an `EditableTitle` (pencil and dashed line), a fixed one is a plain `h2`.
+A help text that explains a section is shown only while the section is empty.
+
 **One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
 it is split. A setting that only sometimes has an effect (who covers the overage) is shown only then.
 
@@ -64,17 +72,17 @@ it is split. A setting that only sometimes has an effect (who covers the overage
 
 1. `normalize()` in `src/lib/state.js`: default and validation. `compact()` drops empty values (`''`, `0`, `false`, `[]`),
    so the default must be the empty value, or the link loses the setting.
-2. The place that creates the object (`add` in `src/store.js`) sets it too: the shared sheets are compared by value.
+2. The place that creates the object (`add` in `src/store.js`) sets it too: the shared projects are compared by value.
 3. A field that refers to a wallet or a person goes into `refCount()` (or is cleaned up when that is removed).
 4. The round trip test in `test/url.test.js` gets a value of the new field.
 
 ## Pitfalls
 
-- **Test from an empty sheet too,** not only from the example: a broken "Add person" button stayed unnoticed until a
-  test built a sheet from nothing.
+- **Test from an empty project too,** not only from the example: a broken "Add person" button stayed unnoticed until a
+  test built a project from nothing.
 - **Undo:** every change of `sheet` is recorded by a watcher. Replace the whole sheet only through `restore()` or
   `openSheet()`; typing counts as one step only while the `input` event is being handled.
-- **Another sheet** is opened with a new history entry (`openSheet()`), so the previous one stays one step back. No
+- **Another project** is opened with a new history entry (`openSheet()`), so the previous one stays one step back. No
   confirmation dialog for it.
 - **e2e ports:** the tests start their own servers on 4173 and 8787, and fail at once if one is taken (e.g. by a
   `vite preview` left running). Use other ports for a manual preview.
@@ -92,7 +100,7 @@ npm run test:e2e
 npm run dev
 ```
 
-To try the shared sheets locally, start the store and point the page at it (see `README.md`, Development).
+To try the shared projects locally, start the store and point the page at it (see `README.md`, Development).
 
 All are safe to run freely. A push to `master` deploys to GitHub Pages, and the worker to
 Cloudflare once the repo variable `SHARE_API` is set.

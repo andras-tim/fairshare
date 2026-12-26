@@ -42,7 +42,6 @@ function setPayer(id, on) {
 
 <template>
   <div class="card item">
-    <RemoveButton :item="item" />
     <div class="fields">
       <label class="field wide"><span class="lbl">{{ t('giftFor') }}</span><PartySelect v-model="item.kid" :options="personOptions" :choose="false" /></label>
       <label class="field grow"><span class="lbl">{{ t('giftWhat') }}</span><input v-model="item.name" type="text" :placeholder="t('giftWhatPh')" /></label>
@@ -76,5 +75,6 @@ function setPayer(id, on) {
       <button v-if="item.among.length" type="button" class="link small" @click="item.among = []">{{ t('payersReset') }}</button>
     </details>
     <SharesList :item="item" :res="res" />
+    <RemoveButton :item="item" />
   </div>
 </template>

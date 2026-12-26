@@ -2,7 +2,7 @@
 
 Split shared expenses and gift collections between people, couples, families or colleagues, in the browser. The whole state
 lives in the link, so a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared
-sheet, which is stored encrypted for 2 weeks.
+project, which is stored encrypted for 2 weeks.
 
 Live: https://andras-tim.github.io/fairshare/
 
@@ -10,7 +10,7 @@ Live: https://andras-tim.github.io/fairshare/
 
 - **Wallet:** pays and receives money as one: a person, a couple, a family or a team. It holds its people (some
   optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
-- **Collection:** several wallets pay for each gift in it, instead of everyone buying small ones. A sheet can have any
+- **Collection:** several wallets pay for each gift in it, instead of everyone buying small ones. A project can have any
   number of collections, each with its own name, rules, participating wallets and gifts.
   - Each wallet pays an equal part of the price, with or without a limit per wallet (see "How a gift is split").
   - The paying wallets come from the collection, and any gift can have a list of its own.
@@ -26,18 +26,20 @@ Live: https://andras-tim.github.io/fairshare/
   By default the fewest transfers (debts in a circle cancel out); optionally each pair of wallets settles its own debt.
   Each balance opens to the items it is made of. The result can be shown for one wallet only (`me` in the link), so
   every wallet can get its own link. Copy as text and print.
-- **Pages:** wallets (the setup, shown first, then a one-line summary), items, result (`view` in the link).
+- **Pages:** wallets (the setup, shown first), items, result (`view` in the link).
 - **Share:** two ways, side by side.
-  - A copy: the link holds the whole sheet, and whoever opens it gets a copy of their own. Copy the link, show it as a
+  - A copy: the link holds the whole project, and whoever opens it gets a copy of their own. Copy the link, show it as a
     QR code, or use the system share sheet where the browser has one.
-  - One shared sheet: it is stored encrypted, and everyone who has its short link edits the same one; changes appear for
+  - One shared project: it is stored encrypted, and everyone who has its short link edits the same one; changes appear for
     the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page shows with the exact
     date; "Save to a link of my own" opens a copy that never expires.
-- **New sheet:** with the same wallets, people and collections but no items (e.g. for next year), an empty one, or a
-  filled-in example. The sheet that was open stays one step back in the browser.
+  - Each of the two has its own link and QR code.
+- **New project:** with the same wallets, people and collections but no items (e.g. for next year), an empty one, or a
+  filled-in example. The project that was open stays one step back in the browser. The wallets can also be saved as a
+  template: a link for a bookmark that always starts a new project with them.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
-Languages: English and Hungarian, picked from the browser languages. The EN / HU switch overrides it, and the browser
+Languages: English and Hungarian, picked from the browser languages. The flag at the top switches it, and the browser
 remembers that choice (`localStorage`, the only thing kept there; written only when the switch is used). A `lang=en` or
 `lang=hu` in a link wins over both until the switch is used; a copied link has none.
 
@@ -74,12 +76,12 @@ never sent to the web server. A decoded state is untrusted input and is normaliz
 and a person named as payer, debtor or participant becomes their wallet.
 Typical sizes: the built-in example is about 570 characters.
 
-## The shared sheet
+## The shared project
 
-`#r=<secret>`: 128 random bits. The id of the sheet and the AES-GCM key are both derived from it with HKDF, so the
-server sees only the id and the encrypted state, never the secret. Anyone who has the link can read and edit the sheet.
+`#r=<secret>`: 128 random bits. The id of the project and the AES-GCM key are both derived from it with HKDF, so the
+server sees only the id and the encrypted state, never the secret. Anyone who has the link can read and edit the project.
 
-- The server (`worker/`) is a Cloudflare Worker with one SQLite-backed Durable Object per sheet. It keeps the latest
+- The server (`worker/`) is a Cloudflare Worker with one SQLite-backed Durable Object per project. It keeps the latest
   copy with a revision number and an expiry, and refuses a write that is not based on the latest revision.
 - On a refused write the page merges the two versions field by field (`src/lib/merge.js`) and writes again. If two
   people changed the same field, the later write wins; an item edited by one and removed by another stays.
@@ -96,8 +98,8 @@ server sees only the id and the encrypted state, never the secret. Anyone who ha
 | `src/lib/calc.js` | shares, balances and transfers, in integer minor units |
 | `src/lib/state.js` | state shape, validation, compaction, the example |
 | `src/lib/url.js` | state <-> link encoding |
-| `src/lib/share.js`, `src/lib/merge.js` | shared sheet: encryption, sync, three-way merge |
-| `worker/` | the store of the shared sheets, with its own `package.json` |
+| `src/lib/share.js`, `src/lib/merge.js` | shared project: encryption, sync, three-way merge |
+| `worker/` | the store of the shared projects, with its own `package.json` |
 | `src/lib/i18n.js` | UI strings |
 | `src/lib/qr.js` | QR code generator (byte mode, versions 1-40) |
 | `src/app.css` | styles |
@@ -123,7 +125,7 @@ npm run build       # dist/
 CI (`.github/workflows/ci.yml`) runs the unit tests, the build and the browser tests on every push and pull request,
 and deploys `dist/` to GitHub Pages from `master`, in about a minute.
 
-### Enabling the shared sheets
+### Enabling the shared projects
 
 Without the repo variable `SHARE_API` the "Share" panel offers only a copy, and CI does not touch Cloudflare. CI needs:
 

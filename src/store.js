@@ -11,7 +11,7 @@ import { merge } from './lib/merge.js';
 export const PAGES = ['setup', 'items', 'result'];
 
 const sheet = ref(emptyState());
-const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', qrOpen: false, loadError: false, toast: '' });
+const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', loadError: false, toast: '' });
 // The shared sheet, if the page shows one. `ready`: its contents have arrived.
 const SHARE_API = import.meta.env.VITE_SHARE_API ?? '';
 const shared = reactive({ available: !!SHARE_API, busy: false, secret: '', ready: false, status: '', exp: 0 });
@@ -153,6 +153,8 @@ const linkTo = (what, p, me) => location.origin + location.pathname + writeHash(
 const shareUrl = (p, me) => linkTo({ s: encoded.value, r: shared.secret }, p, me);
 // The link that holds the whole sheet itself, also while a shared one is open.
 const ownUrl = () => linkTo({ s: encoded.value });
+// A link that starts a new project with the same wallets; as a bookmark it stays the same whatever is done after opening it.
+const templateUrl = async () => linkTo({ s: await encodeState(templateOf(sheet.value)) }, 'items');
 
 // ---------- shared sheet ----------
 
@@ -352,6 +354,6 @@ export function useStore() {
     sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
     setLang, undo, redo, save, load, shareUrl, copy, toast, goPage,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, giftless, add,
-    shared, publish, ownUrl, openSheet, templateOf, exampleState, emptyState,
+    shared, publish, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,
   };
 }

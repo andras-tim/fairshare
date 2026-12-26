@@ -2,6 +2,7 @@
 // One gift pool: its settings (collapsed once it has gifts) and its gifts.
 import { computed } from 'vue';
 import AmountInput from './AmountInput.vue';
+import EditableTitle from './EditableTitle.vue';
 import MenuButton from './MenuButton.vue';
 import PartySelect from './PartySelect.vue';
 import GiftCard from './GiftCard.vue';
@@ -37,10 +38,7 @@ function setIn(id, on) {
 
 <template>
   <div class="pool">
-    <div class="row">
-      <input v-model="pool.name" type="text" class="grow strong" :placeholder="t('poolNamePh')" :aria-label="t('poolName')" />
-      <button type="button" class="icon" :title="t('removePool')" :aria-label="t('removePool')" @click="removePool(pool)">×</button>
-    </div>
+    <EditableTitle v-model="pool.name" input-class="strong" :placeholder="t('poolNamePh')" :label="t('poolName')" />
     <details :open="!gifts.length">
       <summary>{{ budget }}</summary>
       <div class="row wrap">
@@ -64,6 +62,7 @@ function setIn(id, on) {
         </div>
         <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
       </div>
+      <button type="button" class="link rm" @click="removePool(pool)">{{ t('removePool') }}</button>
     </details>
     <GiftCard v-for="g in gifts" :key="g.id" :item="g" />
     <MenuButton :label="t('addGift')" :note="t('giftGroupHelp')" :options="giftOptions" />

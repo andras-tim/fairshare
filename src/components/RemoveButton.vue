@@ -6,5 +6,5 @@ const { t, removeItem } = useStore();
 </script>
 
 <template>
-  <button type="button" class="icon rm" :title="t('remove')" :aria-label="t('remove')" @click="removeItem(item)">×</button>
+  <button type="button" class="link rm" @click="removeItem(item)">{{ t('remove') }}</button>
 </template>

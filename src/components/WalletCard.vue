@@ -23,10 +23,7 @@ function removePerson(p) {
 
 <template>
   <div class="card wallet">
-    <div class="row">
-      <input v-model="wallet.name" type="text" class="grow strong" autocapitalize="words" :placeholder="t('walletName')" />
-      <button type="button" class="icon" :title="t('removeWallet')" :aria-label="t('removeWallet')" @click="removeWallet">×</button>
-    </div>
+    <input v-model="wallet.name" type="text" class="strong" autocapitalize="words" :placeholder="t('walletName')" />
     <ul class="people">
       <li v-for="p in wallet.people" :key="p.id" class="row">
         <input v-model="p.name" type="text" class="grow" autocapitalize="words" :placeholder="t('personName')" />
@@ -51,5 +48,6 @@ function removePerson(p) {
         </label>
       </div>
     </details>
+    <button type="button" class="link rm" @click="removeWallet">{{ t('removeWallet') }}</button>
   </div>
 </template>
