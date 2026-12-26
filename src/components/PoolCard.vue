@@ -37,7 +37,7 @@ function setIn(id, on) {
 </script>
 
 <template>
-  <div class="pool">
+  <div class="card pool">
     <EditableTitle v-model="pool.name" input-class="strong" :placeholder="t('poolNamePh')" :label="t('poolName')" />
     <details :open="!gifts.length">
       <summary>{{ budget }}</summary>

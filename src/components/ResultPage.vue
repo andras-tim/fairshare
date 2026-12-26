@@ -111,7 +111,7 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
 
   <section>
     <h2>{{ t('payments') }}</h2>
-    <p v-if="!payments.length" class="muted">{{ t('paymentsHelp') }}</p>
+    <p class="muted small">{{ t('paymentsHelp') }}</p>
     <div v-for="p in payments" :key="p.id" class="card item">
       <div class="fields">
         <label class="field"><span class="lbl">{{ t('payFrom') }}</span><PartySelect v-model="p.from" :options="walletOptions()" /></label>

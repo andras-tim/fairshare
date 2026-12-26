@@ -9,7 +9,7 @@ const { sheet, t, add, goPage, shared, openSheet, exampleState } = useStore();
 <template>
   <section>
     <h2>{{ t('wallets') }}</h2>
-    <p v-if="!sheet.wallets.length" class="muted">{{ t('walletsHelp') }}</p>
+    <p class="muted small">{{ t('walletsHelp') }}</p>
     <div class="grid">
       <WalletCard v-for="w in sheet.wallets" :key="w.id" :wallet="w" />
     </div>

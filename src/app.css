@@ -142,7 +142,7 @@ button.icon:hover { color: var(--minus); }
 .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
 .people { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; }
 details { margin-top: 6px; }
-.pool { border-left: 3px solid var(--accent); padding-left: 12px; margin: 14px 0 22px; }
+.pool { margin: 12px 0 16px; padding: 14px; } /* a card around the name, the rules and the gifts of the group */
 .pool > details { margin-bottom: 12px; }
 .pool > details > .row { margin: 8px 0; }
 summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }

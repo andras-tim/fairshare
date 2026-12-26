@@ -66,7 +66,8 @@ open project, then the page with its items. An action goes to the level it affec
 
 **Removing is a word at the end of what it removes** ("Remove gift group"), never a × in a corner, which reads as "close".
 A heading the user can rewrite is an `EditableTitle` (pencil and dashed line), a fixed one is a plain `h2`.
-A help text that explains a section is shown only while the section is empty.
+A help text that explains a section stays under its heading, also when the section has items: it must not vanish on the first
+"Add". Whatever an "Add" button creates is a card of its own, never loose fields on the page.
 
 **One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
 it is split. A setting that only sometimes has an effect (who covers the overage) is shown only then.
