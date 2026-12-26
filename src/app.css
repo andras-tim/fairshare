@@ -56,7 +56,7 @@ p { margin: 4px 0 10px; }
 .warn { color: var(--warn); }
 .ok { color: var(--plus); font-weight: 600; }
 .appbar { position: relative; display: flex; align-items: center; gap: 8px; margin: -16px -16px 12px; padding: 10px 16px; background: var(--accent); color: var(--accent-fg); } /* a full colour: the brand stands out, and the bar is not part of the project */
-.appbar h1 { flex: 1; display: flex; align-items: center; gap: 8px; color: inherit; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+.appbar h1 { flex: none; display: flex; align-items: center; gap: 8px; color: inherit; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
 .appbar h1 svg { flex: none; width: 1.15em; height: 1.15em; fill: currentColor; }
 .appbar > button, .appbar .card { color: var(--fg); }
 .menulist.right { left: auto; right: 0; z-index: 10; margin: 0; }
@@ -69,13 +69,12 @@ p { margin: 4px 0 10px; }
 .template { flex-basis: 100%; }
 .template a { padding: 9px 14px; border: 2px dashed var(--accent); border-radius: 10px; color: var(--accent); font-weight: 600; text-decoration: none; }
 .appbar > button.active { border-color: var(--accent); color: var(--accent); }
-.appbar .panel { position: absolute; z-index: 10; top: calc(100% + 4px); right: 12px; width: min(460px, calc(100% - 24px)); margin: 0; box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); }
+.appbar .panel { position: absolute; z-index: 10; top: calc(100% + 4px); left: 12px; width: min(460px, calc(100% - 24px)); margin: 0; box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); }
 .row { display: flex; align-items: center; gap: 8px; }
 .wrap { flex-wrap: wrap; }
 .row.wrap { align-items: flex-end; }
 .grow { flex: 1 1 160px; min-width: 0; }
 .titlerow { margin-top: 8px; }
-.icon-btn { font-size: 1.2rem; line-height: 1; padding: 5px 10px; }
 button:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
 button.small { font-size: 0.85rem; }
 .panel { margin: 10px 0 0; display: grid; gap: 16px; }
@@ -331,14 +330,16 @@ button.primary { border-radius: 22px; font-weight: 600; }
 
 /* Where a project is: beside its name and in the list of the projects. */
 .ptag { flex: none; padding: 3px 9px; border: 1.5px solid currentColor; border-radius: 99px; font: 700 0.72rem/1.4 var(--font); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
-button.link.ptag { padding: 3px 9px; border: 1.5px solid currentColor; border-radius: 99px; font-weight: 700; }
+button.link.ptag { border: 1.5px solid currentColor; border-radius: 99px; font-weight: 700; }
 .ptag.own { color: var(--accent); }
 .ptag.shared, button.link.ptag.shared { border-color: var(--shared); background: var(--shared); color: var(--shared-fg); }
 button.link.ptag.none { color: var(--warn); border-style: dashed; }
+.ptag svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+button.link.ptag { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 12px; }
 .titlerow { position: relative; }
-.titlerow .menu { position: static; flex: none; } /* the text is as wide as the row, not as the tag */
-.ptagbox { left: auto; right: 0; z-index: 6; width: min(400px, 100%); max-width: none; padding: 10px 14px; }
-.ptagbox p { margin: 0; }
+.sharing { flex: none; }
+.sharing .panel { position: absolute; z-index: 25; top: calc(100% + 4px); right: 0; width: min(460px, 100%); margin: 0; box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); }
+.sharing .panel button.rm { margin: 0 0 0 auto; }
 .projects { list-style: none; margin: 6px 0 0; padding: 0; }
 .projects li + li { border-top: 1px solid var(--line); }
 .projects li { padding-bottom: 8px; }
@@ -346,3 +347,30 @@ button.link.ptag.none { color: var(--warn); border-style: dashed; }
 .projects .shead { padding-bottom: 2px; min-height: 0; }
 .projects button.rm { margin: 0 14px 0 auto; padding: 2px 0; }
 header .projects { margin-bottom: 20px; }
+
+/* The top bar stays in sight, with undo and redo in it; on a wide screen the menu of the pages stops under it. */
+.appbar { position: sticky; top: 0; z-index: 30; }
+.appbar .panel { max-height: calc(100dvh - 76px); overflow-y: auto; } /* it does not scroll with the page */
+.steps { display: flex; margin-left: auto; } /* what is before it stays on the left */
+.steps button.icon { display: grid; place-items: center; width: 40px; height: 44px; padding: 0; color: inherit; }
+.steps button.icon:disabled { opacity: 0.4; }
+@media (min-width: 561px) { .tabs { top: 64px; } }
+.appbar h1 + button { margin-left: 16px; }
+
+/* Scrolled down: what the bar loses in height goes to its margin, so the page under it does not jump. */
+.appbar { --saved: 0px; min-height: calc(64px - var(--saved)); transition: min-height 0.15s, margin-bottom 0.15s; }
+.appbar.compact { --saved: 18px; margin-bottom: calc(12px + var(--saved)); padding-block: 1px; }
+.appbar .menu { display: flex; } /* not inline: no line gap under the flag */
+.brand { overflow: hidden; max-width: 8em; transition: max-width 0.15s, opacity 0.15s; }
+.compact .brand { max-width: 0; opacity: 0; }
+.appbar.compact h1 { gap: 0; }
+.appbar.compact > button { min-height: 36px; padding-block: 3px; }
+.appbar.compact h1 + button { margin-left: 10px; }
+.appbar.compact button.icon { height: 44px; }
+@media (max-width: 560px) { .appbar.compact { margin-bottom: calc(10px + var(--saved)); } }
+@media (min-width: 561px) { .appbar.compact ~ .tabs { top: 46px; } }
+@media (prefers-reduced-motion: reduce) { .appbar, .brand { transition: none; } }
+@media (max-width: 340px) {
+  .appbar h1 + button { margin-left: 4px; }
+  .steps button.icon { width: 34px; }
+}

@@ -39,7 +39,7 @@ Live: https://andras-tim.github.io/fairshare/
 - **New project:** with the same wallets, people and gift groups but no items (e.g. for next year), an empty one, or a
   filled-in example. The project that was open stays one step back in the browser. On the wallets page the wallets
   can be saved as a template: a link for a bookmark that always starts a new project with them.
-- **Where a project is:** a tag beside its name, which explains itself on a tap.
+- **Where a project is:** a tag beside its name. A tap on it explains it, and offers the ways of sharing.
   - *Private*: kept in the storage of this browser (`localStorage`), unencrypted, and on no server.
   - *Shared*: on the server for 2 weeks, encrypted; anyone who has the link can read and edit it.
   - *Not saved*: only opened from a link. It is kept on the device at the first change, or with "Keep on this device".
@@ -157,7 +157,7 @@ and deploys `dist/` to GitHub Pages from `master`, in about a minute.
 
 ### Enabling the shared projects
 
-Without the repo variable `SHARE_API` the "Share" panel offers only a copy, and CI does not touch Cloudflare. CI needs:
+Without the repo variable `SHARE_API` the panel of the tag offers only a copy, and CI does not touch Cloudflare. CI needs:
 
 - secrets `CLOUDFLARE_API_TOKEN` (from the "Edit Cloudflare Workers" policy, limited to the one account) and
   `CLOUDFLARE_ACCOUNT_ID`;

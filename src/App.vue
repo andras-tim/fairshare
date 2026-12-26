@@ -6,7 +6,6 @@ import LangMenu from './components/LangMenu.vue';
 import ProjectList from './components/ProjectList.vue';
 import ProjectTag from './components/ProjectTag.vue';
 import SharedBar from './components/SharedBar.vue';
-import SharePanel from './components/SharePanel.vue';
 import NewSheetPanel from './components/NewSheetPanel.vue';
 import WalletsPage from './components/WalletsPage.vue';
 import ItemsPage from './components/ItemsPage.vue';
@@ -23,8 +22,11 @@ const NAV = [
   'M4 8h15l-4-4M20 16H5l4 4',
 ];
 const togglePanel = (name) => (view.panel = view.panel === name ? '' : name);
-const appbar = ref(null);
-const onOutside = (e) => appbar.value.contains(e.target) || (view.panel = '');
+const onOutside = (e) => e.target.closest('.appbar, .sharing') || (view.panel = '');
+
+// Scrolled down, the top bar is lower and without the name. The two limits are apart, so it does not flicker between them.
+const compact = ref(false);
+const onScroll = () => (compact.value = window.scrollY > (compact.value ? 8 : 48));
 
 function onKey(e) {
   if (e.key === 'Escape') view.panel = '';
@@ -37,28 +39,36 @@ onMounted(() => {
   load();
   window.addEventListener('hashchange', load);
   window.addEventListener('keydown', onKey);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
   document.addEventListener('pointerdown', onOutside);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', load);
   window.removeEventListener('keydown', onKey);
+  window.removeEventListener('scroll', onScroll);
   document.removeEventListener('pointerdown', onOutside);
 });
 </script>
 
 <template>
-  <div ref="appbar" class="appbar">
+  <div class="appbar" :class="{ compact }">
     <h1>
-      <svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g></svg>{{ t('appName') }}
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g></svg><span class="brand">{{ t('appName') }}</span>
     </h1>
     <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
       {{ t('projects') }}<span class="caret"> ▾</span>
     </button>
-    <button v-if="sheet.wallets.length" type="button" :class="{ active: view.panel === 'share' }" :aria-expanded="view.panel === 'share'" @click="togglePanel('share')">
-      {{ t('share') }}<span class="caret"> ▾</span>
-    </button>
+    <!-- the bar is always in sight -->
+    <span class="steps">
+      <button type="button" class="icon" :title="t('undo')" :aria-label="t('undo')" :disabled="!undoStack.length" @click="undo">
+        <svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3.5 8.5L8 13M4 8.5h10a5.5 5.5 0 0 1 0 11H8" /></svg>
+      </button>
+      <button type="button" class="icon" :title="t('redo')" :aria-label="t('redo')" :disabled="!redoStack.length" @click="redo">
+        <svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4l4.5 4.5L16 13M20 8.5H10a5.5 5.5 0 0 0 0 11h6" /></svg>
+      </button>
+    </span>
     <LangMenu />
-    <SharePanel v-if="view.panel === 'share' && sheet.wallets.length" />
     <NewSheetPanel v-if="view.panel === 'new'" />
   </div>
 
@@ -72,8 +82,6 @@ onBeforeUnmount(() => {
     <div class="row titlerow">
       <EditableTitle v-model="sheet.title" class="grow" input-class="title" :placeholder="t('titlePh')" :label="t('titleLabel')" />
       <ProjectTag />
-      <button type="button" class="icon-btn" :title="t('undo')" :aria-label="t('undo')" :disabled="!undoStack.length" @click="undo">↶</button>
-      <button type="button" class="icon-btn" :title="t('redo')" :aria-label="t('redo')" :disabled="!redoStack.length" @click="redo">↷</button>
     </div>
     <label v-if="page === 'setup'" class="field inline">
       <span class="lbl">{{ t('currency') }}</span>

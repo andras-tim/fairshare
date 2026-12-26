@@ -328,7 +328,7 @@ test('a project is kept on the device from its first change, and the page starts
   await page.locator('input.title').fill('Trip');
   await expect(tag(page)).toHaveText('Private');
   await tag(page).click();
-  await expect(page.locator('.ptagbox')).toContainText('Only on this device');
+  await expect(page.locator('.sharing .panel')).toContainText('Only on this device');
   await page.keyboard.press('Escape');
   const first = page.url();
   await page.locator('input.title').fill('Trip 2');
@@ -420,18 +420,49 @@ test('every menu and panel fits on a narrow phone', async ({ page }) => {
   await page.locator('input.title').fill('A rather long name of a project');
   await expect(tag(page)).toHaveText('Private');
   const boxes = page.locator('.panel, .menulist');
-  const fits = async (button) => {
+  const fits = async (button, fixed) => {
     await button.click();
     await expect(boxes).toHaveCount(1);
-    const { x, width } = await boxes.boundingBox();
+    const { x, y, width, height } = await boxes.boundingBox();
     expect.soft(x, await button.textContent()).toBeGreaterThanOrEqual(0);
     expect.soft(x + width, await button.textContent()).toBeLessThanOrEqual(360);
+    if (fixed) expect.soft(y + height, 'the bottom can be reached').toBeLessThanOrEqual(740);
     await page.keyboard.press('Escape');
     await expect(boxes).toHaveCount(0);
   };
   const bar = page.locator('.appbar');
-  for (const b of [tag(page), bar.getByRole('button', { name: 'Projects' }), bar.getByRole('button', { name: 'Share', exact: true }), bar.getByRole('button', { name: 'Language' }), page.getByRole('button', { name: 'Add gift', exact: false }).first()]) await fits(b);
+  for (const b of [tag(page), page.getByRole('button', { name: 'Add gift', exact: false }).first()]) await fits(b);
+  for (const name of ['Projects', 'Language']) await fits(bar.getByRole('button', { name }), true);
   await tab(page, 'Result').click();
   await fits(page.locator('.payerline').first().getByRole('button', { name: 'Share' }));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 320, height: 640 }); // the narrowest phones
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('the top bar gets lower when scrolled, stays in sight, and does not move the page', async ({ page }) => {
+  await loadExample(page);
+  const bar = page.locator('.appbar');
+  const height = async () => Math.round((await bar.boundingBox()).height);
+  const total = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const [full, length] = [await height(), await total()];
+  await expect(page.locator('.brand')).toHaveCSS('opacity', '1');
+
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect(bar).toHaveClass(/compact/);
+  await expect.poll(height).toBeLessThanOrEqual(full - 16);
+  await expect(page.locator('.brand')).toHaveCSS('opacity', '0');
+  if (page.viewportSize().width > 560) { // the menu of the pages is right under it
+    const { y, height: h } = await bar.boundingBox();
+    expect((await page.locator('.tabs').boundingBox()).y).toBe(y + h);
+  }
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Projects' })).toBeInViewport();
+  await expect.poll(total).toBe(length);
+  expect(await page.evaluate(() => window.scrollY)).toBe(200);
+
+  await page.evaluate(() => window.scrollTo(0, 30)); // between the two limits nothing changes
+  await expect(bar).toHaveClass(/compact/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(height).toBe(full);
 });

@@ -1,29 +1,19 @@
 <script setup>
-// Where the open project is: only here, shared, or not saved. A tap explains it.
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
+// Where the open project is: only here, shared, or not saved. It opens the panel that explains it and shares the project.
+import { computed } from 'vue';
+import SharePanel from './SharePanel.vue';
 import { useStore } from '../store.js';
 
-const { sheet, shared, kept, keepOpen, removeProject, t } = useStore();
+const { sheet, view, shared, kept, t } = useStore();
 const kind = computed(() => (shared.secret ? 'shared' : kept.value ? 'own' : sheet.value.wallets.length ? 'none' : ''));
-const open = ref(false);
-const root = ref(null);
-const onOutside = (e) => root.value?.contains(e.target) || (open.value = false);
-onMounted(() => document.addEventListener('pointerdown', onOutside));
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside));
-
-function run(action) {
-  open.value = false;
-  action();
-}
+const open = computed(() => view.panel === 'share');
 </script>
 
 <template>
-  <div v-if="kind" ref="root" class="menu" @keydown.esc="open = false">
-    <button type="button" class="link ptag" :class="kind" :aria-expanded="open" @click="open = !open">{{ t(`tag.${kind}`) }}</button>
-    <div v-if="open" class="card menulist ptagbox">
-      <p class="small">{{ t(`tagHelp.${kind}`) }}</p>
-      <button v-if="kept" type="button" class="link rm" @click="run(() => removeProject(kept))">{{ t('removeHere') }}</button>
-      <button v-else-if="!shared.secret || shared.ready" type="button" @click="run(keepOpen)">{{ t('keepHere') }}</button>
-    </div>
+  <div v-if="kind" class="sharing">
+    <button type="button" class="link ptag" :class="kind" :title="t('share')" :aria-label="`${t('share')}: ${t(`tag.${kind}`)}`" :aria-expanded="open" @click="view.panel = open ? '' : 'share'">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8" /></svg>{{ t(`tag.${kind}`) }}
+    </button>
+    <SharePanel v-if="open" :kind="kind" />
   </div>
 </template>

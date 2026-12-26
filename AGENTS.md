@@ -70,8 +70,10 @@ the monthly fee of a condominium. Money handed over is a "payment" (fizetés), n
 The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
 or that gifts are for children.
 
-**Three levels on the page:** the top bar acts on whole projects (new, share), under it are the name, undo and the menu of the
-open project, then the page with its items. An action goes to the level it affects.
+**Three levels on the page:** the top bar acts on whole projects and on steps (projects, undo, redo) and stays in sight, lower
+and without the name once the page is scrolled; under it
+are the name of the open project and its tag, then the page with its items. An action goes to the level it affects. The tag is
+the button of sharing too: where a project is and how to give it to others are one question, in one panel.
 
 **Removing is a word at the end of what it removes** ("Remove gift group"), never a × in a corner, which reads as "close".
 A heading the user can rewrite is an `EditableTitle` (pencil and dashed line), a fixed one is a plain `h2`.
