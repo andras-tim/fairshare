@@ -81,7 +81,8 @@ test('a second collection, and only wallets wherever money comes from or goes to
   await expect(pools.nth(1).locator('summary').first()).toContainText(/3,000/);
 
   const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
-  await expect(pools.nth(0).locator('.item').first().getByLabel('Bought by').first().locator('option')).toHaveText(['Anna & Ben (recipient)', ...wallets]);
+  await expect(pools.nth(0).locator('.item').first().getByLabel('Bought by').first().locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", ...wallets.slice(1)]);
+  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", 'everyone, equally']);
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
   for (const label of ['Paid by', 'Who owes', 'To whom']) {
     await expect(page.getByLabel(label).first().locator('option:not([disabled])')).toHaveText(wallets);
@@ -238,7 +239,7 @@ test('calendars: one price, one buyer, other wallets pay for each', async ({ pag
   const [helen, eve] = [pool.locator('.item').first(), pool.locator('.item').last()];
   await expect(helen).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Eve & Frank, Ivan/);
   await expect(eve).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Grandma Helen, Ivan/);
-  await expect(helen.getByLabel('Over budget')).toHaveCount(0);
+  await expect(helen.getByLabel('Overage covered by')).toHaveCount(0);
 
   await helen.locator('summary').first().click();
   await helen.getByRole('checkbox', { name: 'Eve & Frank' }).first().uncheck();

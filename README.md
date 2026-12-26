@@ -12,12 +12,7 @@ Live: https://andras-tim.github.io/fairshare/
   optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
 - **Group gifts:** several wallets pay for one gift, instead of everyone buying small ones. The gifts are in collections;
   a sheet can have any number of them, each with its own name, rules, participating wallets and gifts.
-  - Each wallet pays an equal part of the price, with or without a limit per wallet.
-    - With a limit: with 7 wallets and at most 5000 each, a gift has a budget of 6 x 5000 (the recipient's own wallet
-      does not pay, unless that option is on). Within the budget each paying wallet pays an equal part; above it they
-      pay the limit, and the recipient's wallet covers the overage by default, or it is split among all of them.
-    - Without a limit: e.g. calendars at one price each (given once for the whole collection), where each calendar is
-      split a different number of ways, depending on how many wallets are in it.
+  - Each wallet pays an equal part of the price, with or without a limit per wallet (see "How a gift is split").
   - The paying wallets come from the collection, and any gift can have a list of its own.
   - The gift is bought by the recipient's wallet by default, by one wallet for the whole collection, or by any other.
   - The recipient can be somebody outside the wallets; then the gift needs a buyer.
@@ -45,6 +40,29 @@ Live: https://andras-tim.github.io/fairshare/
 Languages: English and Hungarian, picked from the browser languages. The EN / HU switch overrides it, and the browser
 remembers that choice (`localStorage`, the only thing kept there; written only when the switch is used). A `lang=en` or
 `lang=hu` in a link wins over both until the switch is used; a copied link has none.
+
+## How a gift is split
+
+1. **Who pays:** the wallets of the collection, without the recipient's own wallet (an option adds it). A gift with a
+   list of its own is paid by exactly the wallets on that list.
+2. **How much:** the price is divided equally among them.
+3. **The limit:** no wallet pays more than the limit of the collection for one gift. Paying wallets x limit = budget.
+4. **Over the budget:** the rest is covered by the recipient's **wallet** (for a child: the parents), not by whoever
+   bought the gift. It can be switched per gift to "everyone, equally": the paying wallets and the recipient's wallet.
+   If the recipient is outside the wallets, the paying wallets share the rest.
+5. **Who gets the money:** the wallet that bought the gift. By default that is the recipient's wallet.
+
+Example: 7 wallets, the limit is 5000, so 6 wallets pay and the budget is 30 000.
+
+| price | each of the 6 paying wallets | the recipient's wallet |
+|---|---|---|
+| 24 000 | 4000 | 0 |
+| 30 000 | 5000 | 0 |
+| 36 000 | 5000 | 6000 |
+| 37 000, "everyone, equally" | 5000 + 1000 | 1000 |
+
+A collection without a limit has only steps 1, 2 and 5. Example: calendars at one price each (given once for the whole
+collection), all bought by one wallet, where each calendar is split among other wallets.
 
 ## The link
 

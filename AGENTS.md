@@ -43,6 +43,15 @@ The words on the page changed over time, the names in the code and in the link f
 | bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |
 | gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | |
 
+**The rules are in README.md, "How a gift is split"; the texts on the page must say the same.** The tests check the
+amounts, not what a label claims, so for every new or shortened text about money:
+
+- compare it with those rules, in both languages: who pays, how much, to whom;
+- name the wallet that pays, never the person ("Anna & Ben (recipient's wallet)", not "the recipient": that can be a child);
+- keep the condition when shortening: "an equal part, up to a limit" is not "a fixed amount".
+
+A change of the rules starts in README.md, with its example, then `calc.js`, its tests and the texts.
+
 The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
 or that gifts are for children.
 

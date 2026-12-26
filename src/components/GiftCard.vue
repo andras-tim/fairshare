@@ -18,11 +18,12 @@ const personOptions = computed(() => [
     .map((w) => ({ group: wname(w), options: w.people.map((p) => ({ value: p.id, label: p.name || wname(w) })) }))
     .filter((o) => o.options.length),
 ]);
+// The default buyer is listed once; a second time only if this gift has the same wallet set for itself.
 const buyerOptions = computed(() => {
   const byPool = pool.value.by;
   const w = byPool || idx.value.walletOf(props.item.kid);
   const label = w ? t.value(byPool ? 'asInPool' : 'ownWallet', { name: walletLabel(w) }) : t.value('choose');
-  return [{ value: 0, label }, ...walletOptions()];
+  return [{ value: 0, label }, ...walletOptions().filter((o) => o.value !== w || o.value === props.item.by)];
 });
 
 // What one wallet pays; over the budget the parts can differ, so it is shown only below it.
@@ -50,7 +51,7 @@ function setPayer(id, on) {
       <label v-if="pool.mode !== 'p' && item.kid" class="field">
         <span class="lbl">{{ t('overage') }}</span>
         <select v-model="item.split">
-          <option :value="false">{{ t('overOwn') }}</option>
+          <option :value="false">{{ t('ownWallet', { name: walletLabel(idx.walletOf(item.kid)) }) }}</option>
           <option :value="true">{{ t('overSplit') }}</option>
         </select>
       </label>
