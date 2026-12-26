@@ -75,7 +75,11 @@ p { margin: 4px 0 10px; }
 .row.wrap { align-items: flex-end; }
 .grow { flex: 1 1 160px; min-width: 0; }
 .titlerow { margin-top: 8px; }
-button:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
+/* What cannot be pressed is told by its weight and its missing background: its text stays readable. */
+button:disabled { cursor: default; border-color: var(--line); }
+button:disabled:not(.icon) { background: none; color: var(--muted); font-weight: 400; }
+button:disabled .navicon { opacity: 0.6; }
+::placeholder { color: var(--muted); opacity: 1; }
 button.small { font-size: 0.85rem; }
 .panel { margin: 10px 0 0; display: grid; gap: 16px; }
 .panel p { margin: 0 0 8px; }
@@ -353,7 +357,6 @@ header .projects { margin-bottom: 20px; }
 .appbar .panel { max-height: calc(100dvh - 76px); overflow-y: auto; } /* it does not scroll with the page */
 .steps { display: flex; margin-left: auto; } /* what is before it stays on the left */
 .steps button.icon { display: grid; place-items: center; width: 40px; height: 44px; padding: 0; color: inherit; }
-.steps button.icon:disabled { opacity: 0.4; }
 @media (min-width: 561px) { .tabs { top: 64px; } }
 .appbar h1 + button { margin-left: 16px; }
 

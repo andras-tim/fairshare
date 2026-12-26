@@ -84,6 +84,8 @@ A help text that explains a section stays under its heading, also when the secti
 open, and a new item opens with the cursor in its name.
 
 **Colours come from the variables in `app.css`,** with a value for the light and the dark mode; only a receipt is always white.
+Every text has the contrast of WCAG 2.2 AA (4.5:1, large text 3:1), hints and disabled buttons too: never fade a text with
+`opacity`. `test/e2e/contrast.spec.js` measures it on every page and panel in both modes; add a new panel to it.
 
 **One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
 it is split. A setting that only sometimes has an effect (who covers the overage) is shown only then.
