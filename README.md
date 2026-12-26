@@ -35,8 +35,8 @@ Live: https://andras-tim.github.io/fairshare/
     date; "Save to a link of my own" opens a copy that never expires.
   - Each of the two has its own link and QR code.
 - **New project:** with the same wallets, people and collections but no items (e.g. for next year), an empty one, or a
-  filled-in example. The project that was open stays one step back in the browser. The wallets can also be saved as a
-  template: a link for a bookmark that always starts a new project with them.
+  filled-in example. The project that was open stays one step back in the browser. On the wallets page the wallets
+  can be saved as a template: a link for a bookmark that always starts a new project with them.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
 Languages: English and Hungarian, picked from the browser languages. The flag at the top switches it, and the browser

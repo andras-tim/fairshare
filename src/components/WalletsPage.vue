@@ -1,4 +1,5 @@
 <script setup>
+import TemplateLink from './TemplateLink.vue';
 import WalletCard from './WalletCard.vue';
 import { useStore } from '../store.js';
 
@@ -16,6 +17,7 @@ const { sheet, t, add, goPage, shared, openSheet, exampleState } = useStore();
       <button type="button" :class="{ primary: !sheet.wallets.length }" @click="add.wallet()">+ {{ t('addWallet') }}</button>
       <button v-if="!sheet.wallets.length && !shared.secret" type="button" @click="openSheet(exampleState())">{{ t('example') }}</button>
     </div>
+    <TemplateLink v-if="sheet.wallets.length" />
     <div v-if="sheet.wallets.length && !sheet.items.length" class="next">
       <button type="button" class="primary" @click="goPage('items')">{{ t('tab.items') }} →</button>
     </div>

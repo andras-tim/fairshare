@@ -181,7 +181,8 @@ test('a new project with the same wallets keeps the collections, and the old one
 
 test('a template link starts a new project with the same wallets', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('button', { name: '1. Wallets' }).click();
+  await page.getByText('Save the wallets as a template').click();
   const [fresh] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Template: Christmas' }).click()]);
   await expect(fresh.locator('.pool')).toHaveCount(1);
   await expect(fresh.locator('.item')).toHaveCount(0);
