@@ -89,7 +89,10 @@ test('a second gift group, and only wallets wherever money comes from or goes to
   await pools.nth(0).locator('.item').first().getByLabel('Price').fill('14000');
   await expect(pools.nth(0).locator('.item').first()).toContainText(/Under budget by .*1,000/);
   await pools.nth(0).locator('.item').first().getByLabel('Price').fill('16000');
-  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", 'everyone, equally']);
+  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(['Anna & Ben (buyer and recipient)', 'everyone, equally']);
+  await pools.nth(0).locator('.item').first().getByLabel('Bought by').selectOption({ label: 'Ivan' });
+  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Ivan (buyer's wallet)", "Anna & Ben (recipient's wallet)", 'everyone, equally']);
+  await pools.nth(0).locator('.item').first().getByLabel('Bought by').selectOption({ index: 0 });
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
   for (const label of ['Paid by', 'Who owes', 'To whom']) {
     await expect(page.getByLabel(label).first().locator('option:not([disabled])')).toHaveText(wallets);

@@ -5,7 +5,7 @@ export const PAY_METHODS = ['cash', 'acct', 'rev', 'other'];
 
 export function emptyState() {
   return {
-    v: 2,
+    v: 3,
     title: '',
     cur: 'HUF',
     simplify: true,
@@ -59,6 +59,14 @@ function mergeAmong(it, walletOf) {
   };
 }
 
+// Who covers what is over the budget of a gift: '' = its buyer, 'r' = the recipient's wallet, 'e' = everyone, equally.
+// Before v3 the default was the recipient's wallet, and everyone for a recipient outside the wallets: those links keep their amounts.
+function overOf(it, v, buyer, recipient) {
+  if (v >= 3) return ['r', 'e'].includes(it.over) ? it.over : '';
+  if (bool(it.split) || !recipient) return 'e';
+  return buyer && buyer !== recipient ? 'r' : '';
+}
+
 export function normalize(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
@@ -103,7 +111,7 @@ export function normalize(raw) {
     const base = { id, t: it.t, name: str(it.name), paid: ints(it.paid) };
     if (it.t === 'g') {
       if (!legacy && !poolIds.has(it.pool)) continue;
-      s.items.push({ ...base, pool: legacy ? 0 : it.pool, kid: int(it.kid), by: walletOf(it.by), price: num(it.price), split: bool(it.split), among: ints(it.among).filter((w) => s.wallets.some((x) => x.id === w)) });
+      s.items.push({ ...base, pool: legacy ? 0 : it.pool, kid: int(it.kid), by: walletOf(it.by), price: num(it.price), over: overOf(it, raw.v, walletOf(it.by) || s.pools.find((p) => p.id === it.pool)?.by, walletOf(it.kid)), among: ints(it.among).filter((w) => s.wallets.some((x) => x.id === w)) });
     } else if (it.t === 'e') {
       const among = ints(it.among);
       const mode = ['w', 'x'].includes(it.mode) ? it.mode : '';
@@ -139,7 +147,7 @@ export function compact(state) {
     wallets: state.wallets.map((w) => drop({ ...w, people: w.people.map((p) => drop({ ...p, kid: p.kid ? 1 : 0 })) })),
     pools: state.pools.map((p) => drop({ ...p, own: p.own ? 1 : 0 })),
     items: state.items.map((it) =>
-      drop({ ...it, split: it.split ? 1 : 0, wt: it.wt && Object.keys(it.wt).length ? it.wt : '', ex: it.ex && Object.keys(it.ex).length ? it.ex : '' }),
+      drop({ ...it, wt: it.wt && Object.keys(it.wt).length ? it.wt : '', ex: it.ex && Object.keys(it.ex).length ? it.ex : '' }),
     ),
   };
 }

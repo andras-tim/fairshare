@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { itemShares, splitEven, splitWeighted, transfers, balances } from '../src/lib/calc.js';
-import { normalize, exampleState } from '../src/lib/state.js';
+import { normalize, compact, exampleState } from '../src/lib/state.js';
 
 const fam = (id, name, kids = []) => ({
   id, name, people: [{ id: id + 1, name: `${name} adult` }, ...kids.map((k, i) => ({ id: id + 2 + i, name: k, kid: true }))],
@@ -33,7 +33,19 @@ test('gift below budget: the price is split', () => {
   assert.deepEqual([left, overage], [6000, 0]);
 });
 
-test('gift over budget: the family covers the overage by default', () => {
+test('gift over budget: the buyer covers the overage, or the recipient, or everyone', () => {
+  const over = (more) => {
+    const s = normalize({ ...pool([]), v: 3, pools: [{ id: 90, per: 5000 }], items: [{ id: 91, t: 'g', pool: 90, kid: 22, price: 37000, by: 30, ...more }] });
+    assert.deepEqual(normalize(compact(s)), s); // the choice survives the link
+    return owed(s, s.items[0]);
+  };
+  assert.deepEqual(over({}), { 10: 5000, 30: 'self', 40: 5000, 50: 5000, 60: 5000, 70: 5000 });
+  assert.equal(over({ over: 'r' })[20], 7000);
+  assert.deepEqual(over({ over: 'e' }), { 20: 1000, 10: 6000, 30: 'self', 40: 6000, 50: 6000, 60: 6000, 70: 6000 });
+  assert.deepEqual(over({ kid: 0 }), { 10: 5000, 20: 5000, 30: 'self', 40: 5000, 50: 5000, 60: 5000, 70: 5000 });
+});
+
+test('gift over budget in a link before v3: the family covers the overage by default', () => {
   const s = pool([{ id: 1, t: 'g', kid: 22, price: 36000, by: 31 }]); // b1's gift bought by C
   const o = owed(s, s.items[0]);
   assert.equal(o[20], 6000); // B: overage only

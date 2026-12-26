@@ -20,7 +20,7 @@ const error = computed(() => {
 <template>
   <p v-if="error" class="warn small">{{ error }}</p>
   <details v-else>
-    <summary>{{ t('sharesSummary', { n: owing.length, paid: owing.filter((s) => s.paid).length }) }}</summary>
+    <summary><b>{{ t('sharesLabel') }}:</b> {{ t('sharesCount', { n: owing.length, paid: owing.filter((s) => s.paid).length }) }}</summary>
     <ul class="shares">
       <li v-for="s in res.shares" :key="s.debtor" :class="{ self: s.self, done: s.paid }">
         <span class="grow">{{ walletLabel(s.debtor) }} → {{ walletLabel(s.creditorWallet) }}</span>

@@ -146,6 +146,7 @@ details { margin-top: 6px; }
 .pool > details { margin-bottom: 12px; }
 .pool > details > .row { margin: 8px 0; }
 summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+summary b { color: var(--fg); font-weight: 600; } /* what the list after the colon is */
 .pay { display: grid; gap: 6px; margin-top: 6px; }
 .tag {
   font-size: 0.75rem;

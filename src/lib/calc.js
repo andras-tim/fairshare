@@ -129,12 +129,12 @@ export function itemShares(state, item, idx = buildIndex(state)) {
       splitEven(price, n).forEach((u, i) => add(contributors[i], u));
     } else {
       contributors.forEach((w) => add(w, per));
-      if (item.split || !kidWallet) {
+      if (item.over === 'e') {
         // The recipient's wallet is in the split even when it pays nothing into the pool.
         const splitters = !kidWallet || contributors.includes(kidWallet) ? contributors : [kidWallet, ...contributors];
         splitEven(info.overage, splitters.length).forEach((u, i) => add(splitters[i], u));
       } else {
-        add(kidWallet, info.overage);
+        add((item.over === 'r' && kidWallet) || buyerWallet, info.overage);
       }
     }
     const shares = [...owe].filter(([, u]) => u > 0).map(([w, u]) => mk(w, buyerWallet, u));

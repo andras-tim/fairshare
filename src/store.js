@@ -332,7 +332,7 @@ const add = {
   },
   gift(pool, kid = 0) {
     const s = sheet.value;
-    s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, split: false, among: [] });
+    s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, over: '', among: [] });
   },
   gifts(pool, people) {
     for (const p of people) add.gift(pool, p.id);

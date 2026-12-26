@@ -49,21 +49,21 @@ remembers that choice (`localStorage`, the only thing kept there; written only w
    list of its own is paid by exactly the wallets on that list.
 2. **How much:** the price is divided equally among them.
 3. **The limit:** no wallet pays more than the limit of the group for one gift. Paying wallets x limit = budget.
-4. **Over the budget:** the rest is covered by the recipient's **wallet** (for a child: the parents), not by whoever
-   bought the gift. It can be switched per gift to "everyone, equally": the paying wallets and the recipient's wallet.
-   If the recipient is outside the wallets, the paying wallets share the rest.
+4. **Over the budget:** the rest is covered by the **buyer's wallet**: whoever spends more than agreed bears it. It can be
+   switched per gift to the recipient's wallet (for a child: the parents), or to "everyone, equally": the paying wallets
+   and the recipient's wallet. By default the buyer is the recipient's wallet, so the first two are the same.
 5. **Who gets the money:** the wallet that bought the gift. By default that is the recipient's wallet.
 
 Example: 7 wallets, the limit is 5000, so 6 wallets pay and the budget is 30 000.
 
 The page shows both ways how far a gift is from its budget: what is left of it, or by how much it is over.
 
-| price | each of the 6 paying wallets | the recipient's wallet |
+| price | each of the 6 paying wallets | the rest |
 |---|---|---|
 | 24 000 | 4000 | 0 |
 | 30 000 | 5000 | 0 |
-| 36 000 | 5000 | 6000 |
-| 37 000, "everyone, equally" | 5000 + 1000 | 1000 |
+| 36 000 | 5000 | 6000, the buyer's or the recipient's wallet |
+| 37 000, "everyone, equally" | 5000 + 1000 | 1000, the recipient's wallet |
 
 A gift group without a limit has only steps 1, 2 and 5. Example: calendars at one price each (given once for the whole
 group), all bought by one wallet, where each calendar is split among other wallets.

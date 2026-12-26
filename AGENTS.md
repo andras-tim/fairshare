@@ -42,6 +42,7 @@ The words on the page changed over time, the names in the code and in the link f
 | wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
 | recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
 | bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |
+| overage covered by / a kereten felüli részt fizeti | `over` | `''` = the buyer's wallet, `'r'` = the recipient's, `'e'` = everyone, equally; links before `v: 3` had `split` |
 | gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | |
 
 **The rules are in README.md, "How a gift is split"; the texts on the page must say the same.** The tests check the

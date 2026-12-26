@@ -26,6 +26,21 @@ const buyerOptions = computed(() => {
   return [{ value: 0, label }, ...walletOptions().filter((o) => o.value !== w || o.value === props.item.by)];
 });
 
+// Who covers the overage. A buyer who is the recipient's wallet too is listed once.
+const over = computed({
+  get: () => (props.item.over === 'r' && overOptions.value.every((o) => o.value !== 'r') ? '' : props.item.over),
+  set: (v) => (props.item.over = v),
+});
+const overOptions = computed(() => {
+  const { buyerWallet, kidWallet } = res.value.info;
+  const same = buyerWallet === kidWallet;
+  return [
+    { value: '', label: t.value(same ? 'overBoth' : 'overBuyer', { name: walletLabel(buyerWallet) }) },
+    ...(kidWallet && !same ? [{ value: 'r', label: t.value('ownWallet', { name: walletLabel(kidWallet) }) }] : []),
+    { value: 'e', label: t.value('overSplit') },
+  ];
+});
+
 // What one wallet pays; over the budget the parts can differ, so it is shown only below it.
 const each = computed(() => {
   const { price, overage } = res.value.info ?? {};
@@ -51,16 +66,15 @@ function setPayer(id, on) {
     <p v-if="res.info?.price && res.info.left" class="small muted">{{ t('leftNote', { amount: money(res.info.left) }) }} ({{ money(res.info.budget) }})</p>
     <template v-if="res.info?.overage">
       <p class="small warn">{{ t('overageNote', { amount: money(res.info.overage) }) }} ({{ money(res.info.budget) }})</p>
-      <label v-if="item.kid" class="field">
+      <label class="field">
         <span class="lbl">{{ t('overage') }}</span>
-        <select v-model="item.split">
-          <option :value="false">{{ t('ownWallet', { name: walletLabel(idx.walletOf(item.kid)) }) }}</option>
-          <option :value="true">{{ t('overSplit') }}</option>
+        <select v-model="over">
+          <option v-for="o in overOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
       </label>
     </template>
     <details>
-      <summary>{{ t('payers', { n: payers.length }) }}{{ each }}: {{ payers.map(walletLabel).join(', ') }}</summary>
+      <summary><b>{{ t('payers', { n: payers.length }) }}{{ each }}:</b> {{ payers.map(walletLabel).join(', ') }}</summary>
       <div class="among">
         <label v-for="w in sheet.wallets" :key="w.id" class="check">
           <input
