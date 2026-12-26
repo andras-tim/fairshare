@@ -83,7 +83,7 @@ button.rm { display: block; margin: 8px 0 0 auto; color: var(--minus); font-size
   padding: 12px;
   margin-bottom: 10px;
 }
-input[type="text"], select {
+input[type="text"], input[type="date"], select {
   font: inherit;
   color: inherit;
   background: var(--bg);
@@ -93,7 +93,7 @@ input[type="text"], select {
   width: 100%;
   min-width: 0;
 }
-input[type="text"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type="text"]:focus, input[type="date"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 input.amount { width: 8em; text-align: right; }
 input.title { font-size: 1.4rem; font-weight: 700; }
 input.strong { font-size: 1.1rem; font-weight: 600; }

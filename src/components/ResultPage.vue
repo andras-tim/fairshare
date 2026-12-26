@@ -7,7 +7,7 @@ import { PAY_METHODS } from '../lib/state.js';
 import { balances, transfers, itemShares, decimalsFor, toUnits } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
-const { sheet, view, idx, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
+const { sheet, view, idx, lang, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
 
 const focus = computed(() => (idx.value.wallets.has(view.me) ? view.me : 0));
 const bal = computed(() => balances(sheet.value).bal);
@@ -21,13 +21,15 @@ function payMethods(w) {
   return l.map((m) => ({ m, label: t.value(m), value: m === 'cash' ? '' : w[m], pref: m === w.pref }));
 }
 
+const dayText = (d) => (d ? new Intl.DateTimeFormat(lang.value, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
+
 function itemLabel(it) {
   if (it.t === 'g') {
     const who = it.kid ? idx.value.people.get(it.kid)?.name || walletLabel(idx.value.walletOf(it.kid)) : '';
     const what = who && it.name ? `${who} (${it.name})` : who || it.name || '?';
     return `${sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat')}: ${what}`;
   }
-  if (it.t === 'p') return it.name || t.value('payment');
+  if (it.t === 'p') return [it.name || t.value('payment'), dayText(it.date)].filter(Boolean).join(', ');
   return it.name || t.value(it.t === 'e' ? 'expense' : 'debt');
 }
 
@@ -115,6 +117,7 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
         <label class="field"><span class="lbl">{{ t('payFrom') }}</span><PartySelect v-model="p.from" :options="walletOptions()" /></label>
         <label class="field"><span class="lbl">{{ t('payTo') }}</span><PartySelect v-model="p.to" :options="walletOptions()" /></label>
         <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="p.amount" /></label>
+        <label class="field"><span class="lbl">{{ t('payDate') }}</span><input v-model="p.date" type="date" /></label>
         <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="p.name" type="text" :placeholder="t('namePh')" /></label>
       </div>
       <RemoveButton :item="p" />

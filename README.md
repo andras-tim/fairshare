@@ -20,7 +20,7 @@ Live: https://andras-tim.github.io/fairshare/
 - **Expense:** paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
 - **Debt:** one wallet owes another a fixed amount.
-- **Paid:** every share of an item can be ticked as paid. A **payment** records money already handed over; "Mark as
+- **Paid:** every share of an item can be ticked as paid. A **payment** records money already handed over, with its date; "Mark as
   paid" at a suggested transfer adds one.
 - **Settle up:** the balance of each wallet, and the transfers that settle them, with the receiver's payment details.
   By default the fewest transfers (debts in a circle cancel out); optionally each pair of wallets settles its own debt.

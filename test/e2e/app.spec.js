@@ -20,7 +20,7 @@ test('example, live typing and the URL round trip', async ({ page, browser }) =>
   await expect(page.locator('.card.item').first().locator('.warn')).toContainText(/1\D?000/);
   await price.pressSequentially('5,');
   await expect(price).toBeFocused();
-  await expect(price).toHaveValue('160005,');
+  await expect(price).toHaveValue('160\u00a0005,');
   await price.fill('15000');
 
   await page.getByRole('button', { name: '3. Result' }).click();
@@ -60,6 +60,7 @@ test('marking every transfer paid settles everyone', async ({ page }) => {
   const buttons = page.locator('.transfers').getByRole('button', { name: 'Mark as paid' });
   while (await buttons.count()) await buttons.first().click();
   await expect(page.locator('.settle .ok')).toHaveText('Everyone is settled.');
+  await expect(page.getByLabel('Date').first()).toHaveValue(await page.evaluate(() => new Date().toLocaleDateString('sv')));
 });
 
 test('a second collection, and only wallets wherever money comes from or goes to', async ({ page }) => {
@@ -139,24 +140,24 @@ test('a shared project follows the edits of everyone, and a copy of it can be ke
   const price = (p) => p.locator('.pool .item').first().locator('input.amount');
   await title(page).fill('Christmas 2027');
   await price(other).fill('16000');
-  await expect(price(page)).toHaveValue('16000', { timeout: 15000 });
+  await expect(price(page)).toHaveValue('16\u00a0000', { timeout: 15000 });
   await expect(title(other)).toHaveValue('Christmas 2027', { timeout: 15000 });
 
   // Undo takes back only the own change.
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(title(page)).toHaveValue('Christmas');
-  await expect(price(page)).toHaveValue('16000');
+  await expect(price(page)).toHaveValue('16\u00a0000');
   await expect(title(other)).toHaveValue('Christmas', { timeout: 15000 });
 
   const [copy] = await Promise.all([other.waitForEvent('popup'), other.getByRole('link', { name: 'Mentés saját linkbe' }).click()]);
   await expect(copy).toHaveURL(/#s=/);
-  await expect(price(copy)).toHaveValue('16000');
+  await expect(price(copy)).toHaveValue('16\u00a0000');
   await expect(copy.locator('.sharebox')).toHaveCount(0);
 
   // The own link of the starter is one step back.
   await page.goBack();
   await expect(page).toHaveURL(/#s=/);
-  await expect(price(page)).toHaveValue('15000');
+  await expect(price(page)).toHaveValue('15\u00a0000');
 });
 
 test('an unknown shared project is reported', async ({ page }) => {

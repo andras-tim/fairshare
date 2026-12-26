@@ -12,6 +12,7 @@ test('state survives the URL round trip', async () => {
   s.pools.push({ id: 98, name: 'Teachers', per: 2000, own: true, out: [6], mode: 'p', price: 7367, by: 1 });
   s.items[0].among = [6, 10];
   s.items.push({ id: 99, t: 'e', name: '', paid: [], by: 1, amount: 10, among: [1, 6], mode: 'w', wt: { 1: 2, 6: 0 }, ex: {} });
+  s.items.push({ id: 97, t: 'p', name: '', paid: [], from: 1, to: 6, amount: 5, date: '2026-12-26' });
   s.next = 100;
   const text = await encodeState(s);
   assert.match(text, /^[A-Za-z0-9_-]+$/);
@@ -32,6 +33,8 @@ test('normalize drops unknown and invalid input', () => {
   assert.equal(s.wallets[0].people.length, 0);
   assert.equal(s.items.length, 0);
   assert.equal(s.evil, undefined);
+  const dates = ['2026-12-26', '2026-99-99', 'today', 5].map((date) => normalize({ items: [{ id: 3, t: 'p', date }] }).items[0].date);
+  assert.deepEqual(dates, ['2026-12-26', '', '', '']);
 });
 
 // Made by v0.2.0: bookmarks must keep working. A switched-on pool, a gift bought by a person (Helen), an expense

@@ -267,7 +267,7 @@ function money(units) {
   const v = units / 10 ** dec;
   const loc = navigator.languages?.find((l) => l.toLowerCase().startsWith(lang.value)) ?? (lang.value === 'hu' ? 'hu-HU' : 'en-GB');
   try {
-    return new Intl.NumberFormat(loc, { style: 'currency', currency: sheet.value.cur, minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
+    return new Intl.NumberFormat(loc, { style: 'currency', currency: sheet.value.cur, useGrouping: 'always', minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
   } catch {
     return `${v.toFixed(dec)} ${sheet.value.cur}`;
   }
@@ -309,6 +309,8 @@ function giftless(pool) {
   return sheet.value.wallets.flatMap((w) => w.people).filter((p) => !have.has(p.id));
 }
 
+const today = () => new Date().toLocaleDateString('sv'); // the local day as YYYY-MM-DD
+
 const nextId = (s) => (shared.secret ? randomId() : newId(s));
 
 const add = {
@@ -345,7 +347,7 @@ const add = {
   },
   payment(from = 0, to = 0, amount = 0) {
     const s = sheet.value;
-    s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount });
+    s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount, date: today() });
   },
 };
 

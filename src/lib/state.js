@@ -34,6 +34,7 @@ const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
 const int = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 const ints = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => int(x)))] : []);
+const day = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) && Date.parse(v) ? v : '');
 const bool = (v) => v === true || v === 1;
 
 // v1 links hold one pool in `gift`; it becomes the first pool. Its gifts counted even with the pool switched off.
@@ -110,7 +111,7 @@ export function normalize(raw) {
       s.items.push(mergeAmong({ ...base, by: walletOf(it.by), amount: num(it.amount), among, mode, wt: pick(it.wt), ex: pick(it.ex) }, walletOf));
     } else if (it.t === 'd' || it.t === 'p') {
       const from = walletOf(it.from);
-      s.items.push({ ...base, paid: from && base.paid.includes(it.from) ? [from] : [], from, to: walletOf(it.to), amount: num(it.amount) });
+      s.items.push({ ...base, paid: from && base.paid.includes(it.from) ? [from] : [], from, to: walletOf(it.to), amount: num(it.amount), ...(it.t === 'p' && { date: day(it.date) }) });
     }
   }
   s.next = Math.max(int(raw.next), Math.max(0, ...seen) + 1);

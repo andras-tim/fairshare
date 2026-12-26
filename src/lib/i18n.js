@@ -139,6 +139,7 @@ const en = {
   addPayment: 'Add payment',
   payFrom: 'From',
   payTo: 'To',
+  payDate: 'Date',
 
   settle: 'Settle up',
   simplify: 'Fewest transfers (debts in a circle cancel out)',
@@ -320,6 +321,7 @@ const hu = {
   addPayment: 'Új befizetés',
   payFrom: 'Ki',
   payTo: 'Kinek',
+  payDate: 'Dátum',
 
   settle: 'Elszámolás',
   simplify: 'A lehető legkevesebb átutalás (a körbetartozások kiesnek)',
