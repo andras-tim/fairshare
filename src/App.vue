@@ -13,7 +13,7 @@ import ResultPage from './components/ResultPage.vue';
 import { useStore, PAGES } from './store.js';
 
 const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'PLN', 'RON', 'SEK', 'NOK', 'DKK'];
-const { sheet, view, page, t, undoStack, redoStack, undo, redo, load, goPage, shared, projects } = useStore();
+const { sheet, view, page, t, undoStack, redoStack, undo, redo, load, goPage, goHome, shared, projects } = useStore();
 
 // The icons of the pages, in the order of PAGES.
 const NAV = [
@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="appbar" :class="{ compact }">
     <h1>
-      <svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g></svg><span class="brand">{{ t('appName') }}</span>
+      <a href="./" :title="t('home')" @click.exact.prevent="goHome"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g></svg><span class="brand">{{ t('appName') }}</span></a>
     </h1>
     <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
       {{ t('projects') }}<span class="caret"> ▾</span>

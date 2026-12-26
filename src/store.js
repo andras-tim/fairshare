@@ -137,6 +137,15 @@ async function openProject({ s, r = '', id }) {
   window.scrollTo(0, 0);
 }
 
+// The start page. The open project stays one step back in the browser history.
+async function goHome() {
+  await save();
+  Object.assign(view, { panel: '', openItem: 0, closedPools: [] });
+  if (sheet.value.wallets.length || sheet.value.title || shared.secret) history.pushState(null, '', location.pathname);
+  await load();
+  window.scrollTo(0, 0);
+}
+
 function removeProject(p) {
   if (!confirm(t.value(p.r ? 'confirmRemoveShared' : 'confirmRemoveHere', { name: p.title || t.value('noName') }))) return;
   const open = p.id === view.kept;
@@ -459,7 +468,7 @@ const add = {
 export function useStore() {
   return {
     walletColor, dayText, payMethods, sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
-    setLang, undo, redo, save, load, shareUrl, copy, toast, goPage,
+    setLang, undo, redo, save, load, shareUrl, copy, toast, goPage, goHome,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, giftless, add,
     projects, kept, keepOpen, openProject, removeProject, openLastVersion,
     shared, publish, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,

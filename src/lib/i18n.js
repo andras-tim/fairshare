@@ -2,6 +2,7 @@
 
 const en = {
   appName: 'FairShare',
+  home: 'Start page',
   giftLine: '{who}, bought by {by}, split {n} ways',
   expenseLine: '{by} paid, {n} wallets, {mode}',
   toPay: 'To pay',
@@ -232,6 +233,7 @@ const en = {
 
 const hu = {
   appName: 'FairShare',
+  home: 'Kezdőlap',
   giftLine: '{who} kapja, {by} vette, {n} felé oszlik',
   expenseLine: '{by} fizette, {n} pénztárca, {mode}',
   toPay: 'Fizetendő',

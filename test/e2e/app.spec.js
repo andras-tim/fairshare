@@ -466,3 +466,29 @@ test('the top bar gets lower when scrolled, stays in sight, and does not move th
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect.poll(height).toBe(full);
 });
+
+test('the logo leads to the start page, and the project is a step back', async ({ page }) => {
+  await loadExample(page);
+  await page.locator('input.title').fill('Trip');
+  await tab(page, 'Result').click();
+  await page.evaluate(() => window.scrollTo(0, 300)); // works in the compact bar too
+  await page.getByRole('link', { name: 'FairShare' }).click();
+  await expect(page.locator('header .projects li')).toHaveCount(1);
+  await expect(page.locator('header .projects')).toContainText('Trip');
+  await expect(page.locator('input.title')).toHaveValue('');
+  await page.getByRole('link', { name: 'FairShare' }).click(); // already there: no step of its own
+  await page.goBack();
+  await expect(page.locator('input.title')).toHaveValue('Trip');
+  await expect(page.locator('.receipt').first()).toBeVisible();
+});
+
+test('the logo leaves a shared project, which stays in the list', async ({ page }) => {
+  await loadExample(page);
+  await tag(page).click();
+  await page.getByRole('button', { name: 'Start shared editing' }).click();
+  await expect(tag(page)).toHaveText('Shared');
+  await page.getByRole('link', { name: 'FairShare' }).click();
+  await expect(page.locator('header .projects li')).toHaveCount(1);
+  await expect(page.locator('header .projects .ptag')).toHaveText('Shared');
+  await expect(page.locator('input.title')).toHaveValue('');
+});
