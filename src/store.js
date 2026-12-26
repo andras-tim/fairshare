@@ -283,7 +283,7 @@ const walletOptions = () => sheet.value.wallets.map((w) => ({ value: w.id, label
 
 function refCount(ids) {
   const set = new Set(ids);
-  return sheet.value.items.filter((it) => [it.kid, it.by, it.from, it.to, ...(it.among ?? [])].some((x) => set.has(x))).length;
+  return [...sheet.value.items, ...sheet.value.pools].filter((it) => [it.kid, it.by, it.from, it.to, ...(it.among ?? [])].some((x) => set.has(x))).length;
 }
 
 function togglePaid(item, key, on) {
@@ -324,11 +324,11 @@ const add = {
   pool() {
     const s = sheet.value;
     const last = s.pools.at(-1);
-    s.pools.push({ id: nextId(s), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])] });
+    s.pools.push({ id: nextId(s), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])], mode: last?.mode ?? '', price: 0, by: 0 });
   },
   gift(pool, kid = 0) {
     const s = sheet.value;
-    s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, split: false });
+    s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, split: false, among: [] });
   },
   gifts(pool, people) {
     for (const p of people) add.gift(pool, p.id);

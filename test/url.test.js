@@ -9,7 +9,8 @@ test('state survives the URL round trip', async () => {
   s.simplify = false;
   s.cur = 'EUR';
   s.pools[0].per = 0;
-  s.pools.push({ id: 98, name: 'Teachers', per: 2000, own: true, out: [6] });
+  s.pools.push({ id: 98, name: 'Teachers', per: 2000, own: true, out: [6], mode: 'p', price: 7367, by: 1 });
+  s.items[0].among = [6, 10];
   s.items.push({ id: 99, t: 'e', name: '', paid: [], by: 1, amount: 10, among: [1, 6], mode: 'w', wt: { 1: 2, 6: 0 }, ex: {} });
   s.next = 100;
   const text = await encodeState(s);

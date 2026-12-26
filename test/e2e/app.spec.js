@@ -60,12 +60,12 @@ test('marking every transfer paid settles everyone', async ({ page }) => {
   await expect(page.locator('.settle .ok')).toHaveText('Everyone is settled.');
 });
 
-test('a second gift group, and only wallets wherever money comes from or goes to', async ({ page }) => {
+test('a second collection, and only wallets wherever money comes from or goes to', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'Add gift group' }).click();
+  await page.getByRole('button', { name: 'Add collection' }).click();
   const pools = page.locator('.pool');
   await expect(pools).toHaveCount(2);
-  await pools.nth(1).getByLabel('Name of the group').fill('Teachers');
+  await pools.nth(1).getByLabel('Name of the collection').fill('Teachers');
   await pools.nth(1).getByLabel('Amount per wallet and gift').fill('1000');
   const addGift = pools.nth(1).getByRole('button', { name: 'Add gift' });
   await addGift.click();
@@ -81,13 +81,13 @@ test('a second gift group, and only wallets wherever money comes from or goes to
   await expect(pools.nth(1).locator('summary').first()).toContainText(/3,000/);
 
   const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
-  await expect(pools.nth(0).getByLabel('Bought by').first().locator('option')).toHaveText(['Anna & Ben (recipient)', ...wallets]);
+  await expect(pools.nth(0).locator('.item').first().getByLabel('Bought by').first().locator('option')).toHaveText(['Anna & Ben (recipient)', ...wallets]);
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
   for (const label of ['Paid by', 'Who owes', 'To whom']) {
     await expect(page.getByLabel(label).first().locator('option:not([disabled])')).toHaveText(wallets);
   }
 
-  await pools.nth(1).getByRole('button', { name: 'Remove group' }).click();
+  await pools.nth(1).getByRole('button', { name: 'Remove collection' }).click();
   await expect(pools).toHaveCount(1);
   await expect(page.locator('.pool .item')).toHaveCount(3);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -153,7 +153,7 @@ test('an unknown shared sheet is reported', async ({ page }) => {
   await expect(page.locator('main')).toHaveCount(0);
 });
 
-test('a new sheet with the same wallets keeps the gift groups, and the old one is a step back', async ({ page }) => {
+test('a new sheet with the same wallets keeps the collections, and the old one is a step back', async ({ page }) => {
   await loadExample(page);
   await page.getByRole('button', { name: 'New sheet' }).click();
   await page.getByRole('button', { name: 'Same wallets, no items' }).click();
@@ -175,7 +175,7 @@ test('a click right after typing is an undo step of its own', async ({ page }) =
     title.value = 'Typed more';
     title.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 10));
-    document.querySelector('.pool [aria-label="Remove group"]').click();
+    document.querySelector('.pool [aria-label="Remove collection"]').click();
   });
   await expect(page.locator('.pool')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -200,8 +200,8 @@ test('a sheet of colleagues from scratch, without children', async ({ page }) =>
   await expect(page.locator('.summary')).toContainText('2 wallets, 3 people');
   await expect(page.locator('.summary')).not.toContainText('children');
 
-  await page.getByRole('button', { name: 'Add gift group' }).click();
-  await page.getByRole('button', { name: 'Add gift', exact: false }).first().click();
+  await page.getByRole('button', { name: 'Add collection' }).click();
+  await page.locator('.pool').getByRole('button', { name: 'Add gift' }).click();
   await expect(page.locator('.menulist button')).toHaveText(['For one person', 'For everyone (3)']);
   await page.getByRole('button', { name: 'For everyone (3)' }).click();
   await expect(page.locator('.pool .item')).toHaveCount(3);
@@ -220,4 +220,32 @@ test('a sheet of colleagues from scratch, without children', async ({ page }) =>
   await page.goBack();
   await expect(page.locator('.pool .item')).toHaveCount(3);
   expect(errors).toEqual([]);
+});
+
+test('calendars: one price, one buyer, other wallets pay for each', async ({ page }) => {
+  await loadExample(page);
+  await page.getByRole('button', { name: 'Add collection' }).click();
+  const pool = page.locator('.pool').nth(1);
+  await pool.getByLabel('Name of the collection').fill('Calendars');
+  await pool.getByLabel('What each wallet pays').selectOption({ label: 'an equal part of the price' });
+  await pool.getByLabel('Price per gift').fill('6000');
+  await pool.getByLabel('Bought by').first().selectOption({ label: 'Ivan' });
+  for (const who of ['Helen', 'Eve']) {
+    await pool.getByRole('button', { name: 'Add gift' }).click();
+    await pool.getByRole('button', { name: 'For one person' }).click();
+    await pool.locator('.item').last().locator('select').first().selectOption({ label: who });
+  }
+  const [helen, eve] = [pool.locator('.item').first(), pool.locator('.item').last()];
+  await expect(helen).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Eve & Frank, Ivan/);
+  await expect(eve).toContainText(/Split 3 ways, .*2,000.* each: Anna & Ben, Grandma Helen, Ivan/);
+  await expect(helen.getByLabel('Over budget')).toHaveCount(0);
+
+  await helen.locator('summary').first().click();
+  await helen.getByRole('checkbox', { name: 'Eve & Frank' }).first().uncheck();
+  await expect(helen).toContainText(/Split 2 ways, .*3,000.* each: Anna & Ben, Ivan/);
+  await expect(eve).toContainText('Split 3 ways');
+  await helen.locator('summary').last().click();
+  await expect(helen.locator('.shares .num').first()).toHaveText(/3,000/);
+  await helen.getByRole('button', { name: 'Same as in the collection' }).click();
+  await expect(helen).toContainText('Split 3 ways');
 });

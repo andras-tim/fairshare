@@ -37,7 +37,7 @@ const ints = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => int(x)))] : 
 const bool = (v) => v === true || v === 1;
 
 // v1 links hold one pool in `gift`; it becomes the first pool. Its gifts counted even with the pool switched off.
-const poolOf = (g) => ({ name: str(g.name), per: num(g.per), own: bool(g.own), out: ints(g.out) });
+const poolOf = (g) => ({ name: str(g.name), per: num(g.per), own: bool(g.own), out: ints(g.out), mode: g.mode === 'p' ? 'p' : '', price: num(g.price) });
 
 // Expense participants of older links may be people: they are merged into their wallets. The shares stay the same,
 // an equal split becomes a weighted one if a wallet had several parts. A wallet is paid if all its parts were.
@@ -89,7 +89,7 @@ export function normalize(raw) {
 
   for (const p of Array.isArray(raw.pools) ? raw.pools : []) {
     const id = uniq(p?.id);
-    if (id) s.pools.push({ id, ...poolOf(p) });
+    if (id) s.pools.push({ id, ...poolOf(p), by: s.wallets.some((w) => w.id === p.by) ? p.by : 0 });
   }
   const legacy = !Array.isArray(raw.pools);
   const poolIds = new Set(s.pools.map((p) => p.id));
@@ -102,7 +102,7 @@ export function normalize(raw) {
     const base = { id, t: it.t, name: str(it.name), paid: ints(it.paid) };
     if (it.t === 'g') {
       if (!legacy && !poolIds.has(it.pool)) continue;
-      s.items.push({ ...base, pool: legacy ? 0 : it.pool, kid: int(it.kid), by: walletOf(it.by), price: num(it.price), split: bool(it.split) });
+      s.items.push({ ...base, pool: legacy ? 0 : it.pool, kid: int(it.kid), by: walletOf(it.by), price: num(it.price), split: bool(it.split), among: ints(it.among).filter((w) => s.wallets.some((x) => x.id === w)) });
     } else if (it.t === 'e') {
       const among = ints(it.among);
       const mode = ['w', 'x'].includes(it.mode) ? it.mode : '';
@@ -118,7 +118,7 @@ export function normalize(raw) {
     const gifts = s.items.filter((it) => it.t === 'g');
     if (gifts.length || bool(raw.gift?.on)) {
       const id = newId(s);
-      s.pools.push({ id, ...poolOf({ per: 5000, ...raw.gift }) });
+      s.pools.push({ id, ...poolOf({ per: 5000, ...raw.gift }), by: 0 });
       for (const g of gifts) g.pool = id;
     }
   }

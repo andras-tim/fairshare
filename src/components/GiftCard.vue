@@ -4,32 +4,50 @@ import AmountInput from './AmountInput.vue';
 import PartySelect from './PartySelect.vue';
 import RemoveButton from './RemoveButton.vue';
 import SharesList from './SharesList.vue';
-import { itemShares } from '../lib/calc.js';
+import { giftWallets, itemShares } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ item: { type: Object, required: true } });
-const { sheet, idx, t, money, wname, walletOptions } = useStore();
+const { sheet, idx, t, money, wname, walletLabel, walletOptions } = useStore();
+const pool = computed(() => sheet.value.pools.find((p) => p.id === props.item.pool));
+const payers = computed(() => giftWallets(sheet.value, pool.value, props.item, idx.value));
 const res = computed(() => itemShares(sheet.value, props.item, idx.value));
-const personOptions = computed(() =>
-  sheet.value.wallets
+const personOptions = computed(() => [
+  { value: 0, label: t.value('someoneElse') },
+  ...sheet.value.wallets
     .map((w) => ({ group: wname(w), options: w.people.map((p) => ({ value: p.id, label: p.name || wname(w) })) }))
     .filter((o) => o.options.length),
-);
+]);
 const buyerOptions = computed(() => {
-  const kw = idx.value.walletOf(props.item.kid);
-  return [{ value: 0, label: t.value('ownWallet', { name: kw ? wname(idx.value.wallets.get(kw)) : '?' }) }, ...walletOptions()];
+  const byPool = pool.value.by;
+  const w = byPool || idx.value.walletOf(props.item.kid);
+  const label = w ? t.value(byPool ? 'asInPool' : 'ownWallet', { name: walletLabel(w) }) : t.value('choose');
+  return [{ value: 0, label }, ...walletOptions()];
 });
+
+// What one wallet pays; with a fixed amount it can differ (over the budget), so it is shown only by price.
+const each = computed(() => {
+  const price = res.value.info?.price;
+  return pool.value.mode === 'p' && price ? t.value('payersEach', { amount: money(Math.round(price / payers.value.length)) }) : '';
+});
+
+// The first change gives the gift a list of its own, in the order of the wallets.
+function setPayer(id, on) {
+  const next = new Set(payers.value);
+  on ? next.add(id) : next.delete(id);
+  props.item.among = sheet.value.wallets.map((w) => w.id).filter((w) => next.has(w));
+}
 </script>
 
 <template>
   <div class="card item">
     <RemoveButton :item="item" />
     <div class="fields">
-      <label class="field"><span class="lbl">{{ t('giftFor') }}</span><PartySelect v-model="item.kid" :options="personOptions" /></label>
-      <label class="field"><span class="lbl">{{ t('price') }}</span><AmountInput v-model="item.price" /></label>
+      <label class="field"><span class="lbl">{{ t('giftFor') }}</span><PartySelect v-model="item.kid" :options="personOptions" :choose="false" /></label>
+      <label class="field"><span class="lbl">{{ t('price') }}</span><AmountInput v-model="item.price" :placeholder="pool.price ? String(pool.price) : undefined" /></label>
       <label class="field grow"><span class="lbl">{{ t('giftWhat') }}</span><input v-model="item.name" type="text" :placeholder="t('giftWhatPh')" /></label>
       <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="item.by" :options="buyerOptions" :choose="false" /></label>
-      <label class="field">
+      <label v-if="pool.mode !== 'p' && item.kid" class="field">
         <span class="lbl">{{ t('overage') }}</span>
         <select v-model="item.split">
           <option :value="false">{{ t('overOwn') }}</option>
@@ -38,6 +56,21 @@ const buyerOptions = computed(() => {
       </label>
     </div>
     <p v-if="res.info?.overage" class="small warn">{{ t('overageNote', { amount: money(res.info.overage) }) }} ({{ money(res.info.budget) }})</p>
+    <details>
+      <summary>{{ t('payers', { n: payers.length }) }}{{ each }}: {{ payers.map(walletLabel).join(', ') }}</summary>
+      <div class="among">
+        <label v-for="w in sheet.wallets" :key="w.id" class="check">
+          <input
+            type="checkbox"
+            :checked="payers.includes(w.id)"
+            :disabled="payers.length === 1 && payers[0] === w.id"
+            @change="setPayer(w.id, $event.target.checked)"
+          />
+          {{ wname(w) }}
+        </label>
+      </div>
+      <button v-if="item.among.length" type="button" class="link small" @click="item.among = []">{{ t('payersReset') }}</button>
+    </details>
     <SharesList :item="item" :res="res" />
   </div>
 </template>

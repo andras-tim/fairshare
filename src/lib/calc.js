@@ -58,6 +58,14 @@ export function poolWallets(state, pool) {
   return state.wallets.filter((w) => !out.has(w.id)).map((w) => w.id);
 }
 
+// Wallets that pay for a gift: its own list, else those of its pool, without the recipient's unless the pool says so.
+export function giftWallets(state, pool, item, idx = buildIndex(state)) {
+  const own = item.among.filter((w) => idx.wallets.has(w));
+  if (own.length) return own;
+  const kidWallet = idx.walletOf(item.kid);
+  return poolWallets(state, pool).filter((w) => pool.own || w !== kidWallet);
+}
+
 // Returns { shares, info, error }.
 // share: { debtor (party id), debtorWallet, creditorWallet, units, self, paid }
 export function itemShares(state, item, idx = buildIndex(state)) {
@@ -101,17 +109,16 @@ export function itemShares(state, item, idx = buildIndex(state)) {
   }
 
   if (item.t === 'g') {
-    const kidWallet = idx.walletOf(item.kid);
-    if (!kidWallet) return { shares: [], error: 'kid' };
-    const buyerWallet = item.by ? idx.walletOf(item.by) : kidWallet;
-    if (!buyerWallet) return { shares: [], error: 'party' };
-    const price = toUnits(item.price, dec);
     const pool = state.pools.find((p) => p.id === item.pool);
     if (!pool) return { shares: [], error: 'pool' };
+    const kidWallet = idx.walletOf(item.kid); // none: the gift is for somebody outside the wallets
+    const buyerWallet = idx.walletOf(item.by || pool.by) ?? kidWallet;
+    if (!buyerWallet) return { shares: [], error: 'kid' };
+    const price = toUnits(item.price || pool.price, dec);
     const per = toUnits(pool.per, dec);
-    const contributors = poolWallets(state, pool).filter((w) => pool.own || w !== kidWallet);
+    const contributors = giftWallets(state, pool, item, idx);
     const n = contributors.length;
-    const budget = per * n;
+    const budget = pool.mode === 'p' ? price : per * n;
     const info = { kidWallet, buyerWallet, budget, price, overage: Math.max(0, price - budget), n };
     if (price <= 0) return { shares: [], info, error: 'price' };
     if (!n) return { shares: [], info, error: 'pool' };
@@ -122,9 +129,9 @@ export function itemShares(state, item, idx = buildIndex(state)) {
       splitEven(price, n).forEach((u, i) => add(contributors[i], u));
     } else {
       contributors.forEach((w) => add(w, per));
-      if (item.split) {
-        // The recipient's family is in the split even when it pays nothing into the pool.
-        const splitters = contributors.includes(kidWallet) ? contributors : [kidWallet, ...contributors];
+      if (item.split || !kidWallet) {
+        // The recipient's wallet is in the split even when it pays nothing into the pool.
+        const splitters = !kidWallet || contributors.includes(kidWallet) ? contributors : [kidWallet, ...contributors];
         splitEven(info.overage, splitters.length).forEach((u, i) => add(splitters[i], u));
       } else {
         add(kidWallet, info.overage);

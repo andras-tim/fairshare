@@ -161,3 +161,30 @@ test('people named by older links become their wallets, with the same shares', (
   assert.deepEqual([debt.from, debt.to, debt.paid], [20, 30, [20]]);
   assert.deepEqual([plain.mode, plain.among], ['', [10, 20]]);
 });
+
+test('a collection by price: a common price and buyer, and other wallets for each gift', () => {
+  const s = normalize({
+    wallets: [fam(10, 'A'), fam(20, 'B'), fam(30, 'C'), fam(40, 'D'), fam(50, 'E')],
+    pools: [{ id: 1, mode: 'p', price: 7367, by: 10, out: [50] }],
+    items: [
+      { id: 2, t: 'g', pool: 1, kid: 51 },
+      { id: 3, t: 'g', pool: 1, kid: 51, among: [10, 20, 99] },
+      { id: 4, t: 'g', pool: 1, kid: 21, price: 3000 },
+      { id: 5, t: 'g', pool: 1, name: 'For a neighbour', among: [20, 30] },
+    ],
+  });
+  assert.deepEqual(owed(s, s.items[0]), { 10: 'self', 20: 1842, 30: 1842, 40: 1841 });
+  assert.deepEqual(owed(s, s.items[1]), { 10: 'self', 20: 3683 }, 'its own list, without an unknown wallet');
+  assert.deepEqual(owed(s, s.items[2]), { 10: 'self', 30: 1000, 40: 1000 }, 'its own price, not from the recipient');
+  assert.deepEqual(owed(s, s.items[3]), { 20: 3684, 30: 3683 }, 'the recipient need not be in a wallet');
+});
+
+test('a gift for somebody outside the wallets needs a buyer, and everyone shares what is over the budget', () => {
+  const s = normalize({
+    wallets: [fam(10, 'A'), fam(20, 'B')],
+    pools: [{ id: 1, per: 1000 }],
+    items: [{ id: 2, t: 'g', pool: 1, price: 3000 }, { id: 3, t: 'g', pool: 1, price: 3000, by: 10 }],
+  });
+  assert.equal(itemShares(s, s.items[0]).error, 'kid');
+  assert.deepEqual(owed(s, s.items[1]), { 10: 'self', 20: 1500 });
+});

@@ -10,14 +10,18 @@ Live: https://andras-tim.github.io/fairshare/
 
 - **Wallet:** pays and receives money as one: a person, a couple, a family or a team. It holds its people (some
   optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
-- **Group gifts:** in a gift group every wallet pays a fixed amount into one bigger gift per person, instead of everyone
-  buying small gifts. With 7 wallets and 5000 each, a gift has a budget of 6 x 5000 (the recipient's own wallet does
-  not pay, unless that option is on). A sheet can have any number of gift groups, each with its own name, amount,
-  participating wallets and gifts; a new one starts with the settings of the last one.
-  - "Add gift" adds one gift, or one for everyone, every adult or every child who has none in the group yet.
-  - The gift is bought by the recipient's wallet by default, or by any other wallet.
-  - Below the budget the price is split among the paying wallets; above it the recipient's wallet covers the overage
-    by default, or it is split among all of them.
+- **Group gifts:** several wallets pay for one gift, instead of everyone buying small ones. The gifts are in collections;
+  a sheet can have any number of them, each with its own name, rules, participating wallets and gifts.
+  - What each wallet pays is either a fixed amount, or an equal part of the actual price.
+    - Fixed: with 7 wallets and 5000 each, a gift has a budget of 6 x 5000 (the recipient's own wallet does not pay,
+      unless that option is on). Below the budget the price is split among the paying wallets; above it the recipient's
+      wallet covers the overage by default, or it is split among all of them.
+    - By price: e.g. calendars at one price each (given once for the whole collection), where each calendar is
+      split a different number of ways, depending on how many wallets are in it.
+  - The paying wallets come from the collection, and any gift can have a list of its own.
+  - The gift is bought by the recipient's wallet by default, by one wallet for the whole collection, or by any other.
+  - The recipient can be somebody outside the wallets; then the gift needs a buyer.
+  - "Add gift" adds one gift, or one for everyone, every adult or every child who has none in the collection yet.
 - **Expense:** paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
 - **Debt:** one wallet owes another a fixed amount.
@@ -34,7 +38,7 @@ Live: https://andras-tim.github.io/fairshare/
   - One shared sheet: it is stored encrypted, and everyone who has its short link edits the same one; changes appear for
     the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page shows with the exact
     date; "Save to a link of my own" opens a copy that never expires.
-- **New sheet:** with the same wallets, people and gift groups but no items (e.g. for next year), an empty one, or a
+- **New sheet:** with the same wallets, people and collections but no items (e.g. for next year), an empty one, or a
   filled-in example. The sheet that was open stays one step back in the browser.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
 
