@@ -34,7 +34,7 @@ function removePerson(p) {
         <button type="button" class="icon" :title="t('remove')" :aria-label="t('remove')" @click="removePerson(p)">×</button>
       </li>
     </ul>
-    <button type="button" class="link" @click="add.person(w)">+ {{ t('addPerson') }}</button>
+    <button type="button" class="link" @click="add.person(wallet)">+ {{ t('addPerson') }}</button>
     <details>
       <summary>{{ t('payDetails') }}<template v-if="filled.length"> ({{ filled.map((m) => t(m)).join(', ') }})</template></summary>
       <div class="pay">

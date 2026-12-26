@@ -307,6 +307,7 @@ const add = {
     const w = { id: nextId(s), name: '', people: [], cash: false, acct: '', rev: '', other: '', pref: '' };
     w.people.push({ id: nextId(s), name: '', kid: false });
     s.wallets.push(w);
+    view.page = 'setup'; // the first wallet would leave the setup page
   },
   person(w) {
     w.people.push({ id: nextId(sheet.value), name: '', kid: false });
