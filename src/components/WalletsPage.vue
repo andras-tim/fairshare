@@ -16,8 +16,8 @@ const { sheet, t, add, goPage, shared, openSheet, exampleState } = useStore();
     <div class="row wrap">
       <button type="button" :class="{ primary: !sheet.wallets.length }" @click="add.wallet()">+ {{ t('addWallet') }}</button>
       <button v-if="!sheet.wallets.length && !shared.secret" type="button" @click="openSheet(exampleState())">{{ t('example') }}</button>
+      <TemplateLink v-if="sheet.wallets.length" />
     </div>
-    <TemplateLink v-if="sheet.wallets.length" />
     <div v-if="sheet.wallets.length && !sheet.items.length" class="next">
       <button type="button" class="primary" @click="goPage('items')">{{ t('tab.items') }} →</button>
     </div>

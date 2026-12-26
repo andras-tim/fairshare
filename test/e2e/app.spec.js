@@ -109,10 +109,13 @@ test('the picked language is remembered, only after the switch is used', async (
   await page.goto('./#lang=hu');
   await expect(title).toHaveText('1. Pénztárcák');
   expect(await saved()).toBe(0);
-  await page.getByRole('button', { name: 'magyar, váltás: English' }).click();
+  await page.getByRole('button', { name: 'Nyelv: magyar' }).click();
+  await expect(page.locator('.menulist button')).toHaveText(['GB', 'HU']);
+  await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(title).toHaveText('1. Wallets');
   await expect(page).not.toHaveURL(/lang=/);
-  await page.getByRole('button', { name: 'English, switch to magyar' }).click();
+  await page.getByRole('button', { name: 'Language: English' }).click();
+  await page.getByRole('button', { name: 'magyar', exact: true }).click();
   await page.goto('about:blank');
   await page.goto('./');
   await expect(title).toHaveText('1. Pénztárcák');
@@ -182,7 +185,7 @@ test('a new project with the same wallets keeps the collections, and the old one
 test('a template link starts a new project with the same wallets', async ({ page }) => {
   await loadExample(page);
   await page.getByRole('button', { name: '1. Wallets' }).click();
-  await page.getByText('Save the wallets as a template').click();
+  await page.getByRole('button', { name: 'Save as a template' }).click();
   const [fresh] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Template: Christmas' }).click()]);
   await expect(fresh.locator('.pool')).toHaveCount(1);
   await expect(fresh.locator('.item')).toHaveCount(0);

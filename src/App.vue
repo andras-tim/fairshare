@@ -2,7 +2,7 @@
 // The top bar holds the actions on whole projects; everything under it belongs to the open project.
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import EditableTitle from './components/EditableTitle.vue';
-import LangButton from './components/LangButton.vue';
+import LangMenu from './components/LangMenu.vue';
 import SharedBar from './components/SharedBar.vue';
 import SharePanel from './components/SharePanel.vue';
 import NewSheetPanel from './components/NewSheetPanel.vue';
@@ -42,12 +42,12 @@ onBeforeUnmount(() => {
   <div ref="appbar" class="appbar">
     <h1>{{ t('appName') }}</h1>
     <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
-      {{ t('newSheet') }} ▾
+      {{ t('newSheet') }}<span class="caret"> ▾</span>
     </button>
     <button v-if="sheet.wallets.length" type="button" :class="{ active: view.panel === 'share' }" :aria-expanded="view.panel === 'share'" @click="togglePanel('share')">
-      {{ t('share') }} ▾
+      {{ t('share') }}<span class="caret"> ▾</span>
     </button>
-    <LangButton />
+    <LangMenu />
     <SharePanel v-if="view.panel === 'share' && sheet.wallets.length" />
     <NewSheetPanel v-if="view.panel === 'new'" />
   </div>
