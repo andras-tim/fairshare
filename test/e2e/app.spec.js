@@ -154,3 +154,23 @@ test('a new sheet from this one keeps the wallets and the pools', async ({ page 
   await page.getByRole('button', { name: '2. Items' }).click();
   await expect(page.locator('.item')).toHaveCount(5);
 });
+
+test('a click right after typing is an undo step of its own', async ({ page }) => {
+  await loadExample(page);
+  await page.evaluate(async () => {
+    const title = document.querySelector('input.title');
+    title.value = 'Typed';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 10));
+    title.value = 'Typed more';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 10));
+    document.querySelector('.pool [aria-label="Remove pool"]').click();
+  });
+  await expect(page.locator('.pool')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.pool .item')).toHaveCount(3);
+  await expect(page.locator('input.title')).toHaveValue('Typed more');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('input.title')).toHaveValue('Christmas');
+});

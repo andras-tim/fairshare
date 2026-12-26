@@ -22,11 +22,13 @@ const redoStack = ref([]);
 let lastUndoAt = 0;
 let lastField = null;
 let restoring = false;
-let typing = { el: null, at: 0 };
+let typing = null;
 
 // Typing into one text field is one undo step; any other change is a step of its own.
 document.addEventListener('input', (e) => {
-  if (e.target.type === 'text') typing = { el: e.target, at: Date.now() };
+  if (e.target.type !== 'text') return;
+  typing = e.target;
+  setTimeout(() => (typing = null)); // Vue reports the change of this event before the timer runs
 }, true);
 
 // The language: `lang` of the link, else the one picked earlier in this browser, else the browser's own.
@@ -61,7 +63,7 @@ watch(() => JSON.stringify(sheet.value), (now, before) => {
   if (restoring) {
     restoring = false;
   } else {
-    const field = Date.now() - typing.at < 100 ? typing.el : null;
+    const field = typing;
     if (!field || field !== lastField || Date.now() - lastUndoAt > 1500 || !undoStack.value.length) undoStack.value.push(before);
     lastField = field;
     if (undoStack.value.length > 200) undoStack.value.shift();
