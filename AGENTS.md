@@ -37,7 +37,7 @@ The words on the page changed over time, the names in the code and in the link f
 | on the page (en / hu) | code and link | note |
 |---|---|---|
 | wallet / pénztárca | `wallets` | the only source and target of money; people only make up a wallet |
-| collection / gyűjtés | `pools` | `mode`: `''` = fixed amount per wallet (`per`), `'p'` = the price split equally |
+| collection / gyűjtés | `pools` | `mode`: `''` = equal parts, at most `per` per wallet, `'p'` = equal parts with no limit |
 | wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
 | recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
 | bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |

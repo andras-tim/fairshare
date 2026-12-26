@@ -25,10 +25,10 @@ const buyerOptions = computed(() => {
   return [{ value: 0, label }, ...walletOptions()];
 });
 
-// What one wallet pays; with a fixed amount it can differ (over the budget), so it is shown only by price.
+// What one wallet pays; over the budget the parts can differ, so it is shown only below it.
 const each = computed(() => {
-  const price = res.value.info?.price;
-  return pool.value.mode === 'p' && price ? t.value('payersEach', { amount: money(Math.round(price / payers.value.length)) }) : '';
+  const { price, overage } = res.value.info ?? {};
+  return price && !overage ? t.value('payersEach', { amount: money(Math.round(price / payers.value.length)) }) : '';
 });
 
 // The first change gives the gift a list of its own, in the order of the wallets.

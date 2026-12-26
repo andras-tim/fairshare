@@ -12,11 +12,11 @@ Live: https://andras-tim.github.io/fairshare/
   optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
 - **Group gifts:** several wallets pay for one gift, instead of everyone buying small ones. The gifts are in collections;
   a sheet can have any number of them, each with its own name, rules, participating wallets and gifts.
-  - What each wallet pays is either a fixed amount, or an equal part of the actual price.
-    - Fixed: with 7 wallets and 5000 each, a gift has a budget of 6 x 5000 (the recipient's own wallet does not pay,
-      unless that option is on). Below the budget the price is split among the paying wallets; above it the recipient's
-      wallet covers the overage by default, or it is split among all of them.
-    - By price: e.g. calendars at one price each (given once for the whole collection), where each calendar is
+  - Each wallet pays an equal part of the price, with or without a limit per wallet.
+    - With a limit: with 7 wallets and at most 5000 each, a gift has a budget of 6 x 5000 (the recipient's own wallet
+      does not pay, unless that option is on). Within the budget each paying wallet pays an equal part; above it they
+      pay the limit, and the recipient's wallet covers the overage by default, or it is split among all of them.
+    - Without a limit: e.g. calendars at one price each (given once for the whole collection), where each calendar is
       split a different number of ways, depending on how many wallets are in it.
   - The paying wallets come from the collection, and any gift can have a list of its own.
   - The gift is bought by the recipient's wallet by default, by one wallet for the whole collection, or by any other.

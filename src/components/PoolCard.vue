@@ -47,7 +47,7 @@ function setIn(id, on) {
         <label class="field">
           <span class="lbl">{{ t('poolMode') }}</span>
           <select v-model="pool.mode">
-            <option value="">{{ t('modeFixed') }}</option>
+            <option value="">{{ t('modeCap') }}</option>
             <option value="p">{{ t('modePrice') }}</option>
           </select>
         </label>

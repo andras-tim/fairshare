@@ -66,7 +66,7 @@ test('a second collection, and only wallets wherever money comes from or goes to
   const pools = page.locator('.pool');
   await expect(pools).toHaveCount(2);
   await pools.nth(1).getByLabel('Name of the collection').fill('Teachers');
-  await pools.nth(1).getByLabel('Amount per wallet and gift').fill('1000');
+  await pools.nth(1).getByLabel('Limit per wallet and gift').fill('1000');
   const addGift = pools.nth(1).getByRole('button', { name: 'Add gift' });
   await addGift.click();
   await pools.nth(1).getByRole('button', { name: 'For every child (3)' }).click();
@@ -227,7 +227,7 @@ test('calendars: one price, one buyer, other wallets pay for each', async ({ pag
   await page.getByRole('button', { name: 'Add collection' }).click();
   const pool = page.locator('.pool').nth(1);
   await pool.getByLabel('Name of the collection').fill('Calendars');
-  await pool.getByLabel('What each wallet pays').selectOption({ label: 'an equal part of the price' });
+  await pool.getByLabel('What each wallet pays').selectOption({ label: 'an equal part, no limit' });
   await pool.getByLabel('Price per gift').fill('6000');
   await pool.getByLabel('Bought by').first().selectOption({ label: 'Ivan' });
   for (const who of ['Helen', 'Eve']) {
