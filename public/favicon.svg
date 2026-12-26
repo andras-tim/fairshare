@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- a coin cut into two equal halves; the same paths are in src/App.vue -->
+  <rect width="32" height="32" rx="7" fill="#1f6f50" />
+  <g fill="#fff" transform="translate(16 16) scale(0.9) translate(-16 -16)">
+    <g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g>
+  </g>
+</svg>

@@ -1,4 +1,4 @@
-# FairShare
+# <img src="public/favicon.svg" alt="" width="32" height="32"> FairShare
 
 Split shared expenses and gift collections between people, couples, families or colleagues, in the browser. The whole state
 lives in the link, so a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared

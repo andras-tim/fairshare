@@ -41,7 +41,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="appbar" class="appbar">
     <h1>
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M14.5 3a13 13 0 0 0 0 26z" /><path d="M18 3a13 13 0 0 1 12 11.5H18z" /><path d="M18 18h12a13 13 0 0 1-12 11z" /></svg>{{ t('appName') }}
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(45 16 16)"><path d="M14.6 1.5a11.5 11.5 0 0 0 0 23z" /><path d="M17.4 7.5a11.5 11.5 0 0 1 0 23z" /></g></svg>{{ t('appName') }}
     </h1>
     <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
       {{ t('newSheet') }}<span class="caret"> ▾</span>
