@@ -40,7 +40,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="appbar" class="appbar">
-    <h1>{{ t('appName') }}</h1>
+    <h1>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M14.5 3a13 13 0 0 0 0 26z" /><path d="M18 3a13 13 0 0 1 12 11.5H18z" /><path d="M18 18h12a13 13 0 0 1-12 11z" /></svg>{{ t('appName') }}
+    </h1>
     <button v-if="sheet.wallets.length || shared.secret" type="button" :class="{ active: view.panel === 'new' }" :aria-expanded="view.panel === 'new'" @click="togglePanel('new')">
       {{ t('newSheet') }}<span class="caret"> ▾</span>
     </button>
