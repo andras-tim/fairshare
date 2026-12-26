@@ -63,12 +63,12 @@ test('marking every transfer paid settles everyone', async ({ page }) => {
   await expect(page.getByLabel('Date').first()).toHaveValue(await page.evaluate(() => new Date().toLocaleDateString('sv')));
 });
 
-test('a second collection, and only wallets wherever money comes from or goes to', async ({ page }) => {
+test('a second gift group, and only wallets wherever money comes from or goes to', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'Add collection' }).click();
+  await page.getByRole('button', { name: 'Add gift group' }).click();
   const pools = page.locator('.pool');
   await expect(pools).toHaveCount(2);
-  await pools.nth(1).getByLabel('Name of the collection').fill('Teachers');
+  await pools.nth(1).getByLabel('Name of the gift group').fill('Teachers');
   await pools.nth(1).getByLabel('Limit per wallet and gift').fill('1000');
   const addGift = pools.nth(1).getByRole('button', { name: 'Add gift' });
   await addGift.click();
@@ -96,7 +96,7 @@ test('a second collection, and only wallets wherever money comes from or goes to
   }
 
   await pools.nth(1).locator('summary').first().click();
-  await pools.nth(1).getByRole('button', { name: 'Remove collection' }).click();
+  await pools.nth(1).getByRole('button', { name: 'Remove gift group' }).click();
   await expect(pools).toHaveCount(1);
   await expect(page.locator('.pool .item')).toHaveCount(3);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -169,7 +169,7 @@ test('an unknown shared project is reported', async ({ page }) => {
   await expect(page.locator('main')).toHaveCount(0);
 });
 
-test('a new project with the same wallets keeps the collections, and the old one is a step back', async ({ page }) => {
+test('a new project with the same wallets keeps the gift groups, and the old one is a step back', async ({ page }) => {
   await loadExample(page);
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('button', { name: 'Same wallets, no items' }).click();
@@ -226,7 +226,7 @@ test('a project of colleagues from scratch, without children', async ({ page }) 
   await expect(page.locator('.wallet').last().locator('.people li')).toHaveCount(2);
   await page.getByRole('button', { name: '2. Items' }).click();
 
-  await page.getByRole('button', { name: 'Add collection' }).click();
+  await page.getByRole('button', { name: 'Add gift group' }).click();
   await page.locator('.pool').getByRole('button', { name: 'Add gift' }).click();
   await expect(page.locator('.menulist button')).toHaveText(['For one person', 'For everyone (3)']);
   await page.getByRole('button', { name: 'For everyone (3)' }).click();
@@ -250,9 +250,9 @@ test('a project of colleagues from scratch, without children', async ({ page }) 
 
 test('calendars: one price, one buyer, other wallets pay for each', async ({ page }) => {
   await loadExample(page);
-  await page.getByRole('button', { name: 'Add collection' }).click();
+  await page.getByRole('button', { name: 'Add gift group' }).click();
   const pool = page.locator('.pool').nth(1);
-  await pool.getByLabel('Name of the collection').fill('Calendars');
+  await pool.getByLabel('Name of the gift group').fill('Calendars');
   await pool.getByLabel('What each wallet pays').selectOption({ label: 'an equal part, no limit' });
   await pool.getByLabel('Price per gift').fill('6000');
   await pool.getByLabel('Bought by').first().selectOption({ label: 'Ivan' });
@@ -272,6 +272,6 @@ test('calendars: one price, one buyer, other wallets pay for each', async ({ pag
   await expect(eve).toContainText('Split 3 ways');
   await helen.locator('summary').last().click();
   await expect(helen.locator('.shares .num').first()).toHaveText(/3,000/);
-  await helen.getByRole('button', { name: 'Same as in the collection' }).click();
+  await helen.getByRole('button', { name: 'Same as in the group' }).click();
   await expect(helen).toContainText('Split 3 ways');
 });

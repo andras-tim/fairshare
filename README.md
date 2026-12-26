@@ -1,6 +1,6 @@
 # <img src="public/favicon.svg" alt="" width="32" height="32"> FairShare
 
-Split shared expenses and gift collections between people, couples, families or colleagues, in the browser. The whole state
+Split shared gifts, expenses and debts between people, couples, families or colleagues, in the browser. The whole state
 lives in the link, so a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared
 project, which is stored encrypted for 2 weeks.
 
@@ -10,14 +10,14 @@ Live: https://andras-tim.github.io/fairshare/
 
 - **Wallet:** pays and receives money as one: a person, a couple, a family or a team. It holds its people (some
   optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
-- **Collection:** several wallets pay for each gift in it, instead of everyone buying small ones. A project can have any
-  number of collections, each with its own name, rules, participating wallets and gifts.
+- **Shared gifts:** several wallets pay for each gift, instead of everyone buying small ones. The gifts are in gift groups
+  (e.g. birthdays, calendars), any number of them, each with its own name, rules, participating wallets and gifts.
   - Each wallet pays an equal part of the price, with or without a limit per wallet (see "How a gift is split").
-  - The paying wallets come from the collection, and any gift can have a list of its own.
-  - The gift is bought by the recipient's wallet by default, by one wallet for the whole collection, or by any other.
+  - The paying wallets come from the group, and any gift can have a list of its own.
+  - The gift is bought by the recipient's wallet by default, by one wallet for the whole group, or by any other.
   - The recipient can be somebody outside the wallets; then the gift needs a buyer.
-  - "Add gift" adds one gift, or one for everyone, every adult or every child who has none in the collection yet.
-- **Expense:** paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
+  - "Add gift" adds one gift, or one for everyone, every adult or every child who has none in the group yet.
+- **Shared expense:** anything that is not a gift: paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
 - **Debt:** one wallet owes another a fixed amount.
 - **Paid:** every share of an item can be ticked as paid. A **payment** records money already handed over, with its date; "Mark as
@@ -34,7 +34,7 @@ Live: https://andras-tim.github.io/fairshare/
     the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page shows with the exact
     date; "Save to a link of my own" opens a copy that never expires.
   - Each of the two has its own link and QR code.
-- **New project:** with the same wallets, people and collections but no items (e.g. for next year), an empty one, or a
+- **New project:** with the same wallets, people and gift groups but no items (e.g. for next year), an empty one, or a
   filled-in example. The project that was open stays one step back in the browser. On the wallets page the wallets
   can be saved as a template: a link for a bookmark that always starts a new project with them.
 - **Undo / redo** of every change, also with Ctrl+Z / Ctrl+Shift+Z outside an input.
@@ -45,10 +45,10 @@ remembers that choice (`localStorage`, the only thing kept there; written only w
 
 ## How a gift is split
 
-1. **Who pays:** the wallets of the collection, without the recipient's own wallet (an option adds it). A gift with a
+1. **Who pays:** the wallets of the gift group, without the recipient's own wallet (an option adds it). A gift with a
    list of its own is paid by exactly the wallets on that list.
 2. **How much:** the price is divided equally among them.
-3. **The limit:** no wallet pays more than the limit of the collection for one gift. Paying wallets x limit = budget.
+3. **The limit:** no wallet pays more than the limit of the group for one gift. Paying wallets x limit = budget.
 4. **Over the budget:** the rest is covered by the recipient's **wallet** (for a child: the parents), not by whoever
    bought the gift. It can be switched per gift to "everyone, equally": the paying wallets and the recipient's wallet.
    If the recipient is outside the wallets, the paying wallets share the rest.
@@ -65,8 +65,8 @@ The page shows both ways how far a gift is from its budget: what is left of it, 
 | 36 000 | 5000 | 6000 |
 | 37 000, "everyone, equally" | 5000 + 1000 | 1000 |
 
-A collection without a limit has only steps 1, 2 and 5. Example: calendars at one price each (given once for the whole
-collection), all bought by one wallet, where each calendar is split among other wallets.
+A gift group without a limit has only steps 1, 2 and 5. Example: calendars at one price each (given once for the whole
+group), all bought by one wallet, where each calendar is split among other wallets.
 
 ## The link
 

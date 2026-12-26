@@ -6,7 +6,8 @@ import DebtCard from './DebtCard.vue';
 import { useStore } from '../store.js';
 
 const { sheet, t, add } = useStore();
-const others = computed(() => sheet.value.items.filter((it) => it.t === 'e' || it.t === 'd'));
+const expenses = computed(() => sheet.value.items.filter((it) => it.t === 'e'));
+const debts = computed(() => sheet.value.items.filter((it) => it.t === 'd'));
 </script>
 
 <template>
@@ -18,15 +19,16 @@ const others = computed(() => sheet.value.items.filter((it) => it.t === 'e' || i
   </section>
 
   <section>
-    <h2>{{ t('items') }}</h2>
-    <p v-if="!others.length" class="muted">{{ t('itemsHelp') }}</p>
-    <template v-for="it in others" :key="it.id">
-      <ExpenseCard v-if="it.t === 'e'" :item="it" />
-      <DebtCard v-else :item="it" />
-    </template>
-    <div class="row wrap">
-      <button type="button" @click="add.expense()">+ {{ t('addExpense') }}</button>
-      <button type="button" @click="add.debt()">+ {{ t('addDebt') }}</button>
-    </div>
+    <h2>{{ t('expenses') }}</h2>
+    <p v-if="!expenses.length" class="muted">{{ t('expensesHelp') }}</p>
+    <ExpenseCard v-for="it in expenses" :key="it.id" :item="it" />
+    <button type="button" @click="add.expense()">+ {{ t('addExpense') }}</button>
+  </section>
+
+  <section>
+    <h2>{{ t('debts') }}</h2>
+    <p v-if="!debts.length" class="muted">{{ t('debtsHelp') }}</p>
+    <DebtCard v-for="it in debts" :key="it.id" :item="it" />
+    <button type="button" @click="add.debt()">+ {{ t('addDebt') }}</button>
   </section>
 </template>

@@ -164,7 +164,7 @@ test('people named by older links become their wallets, with the same shares', (
   assert.deepEqual([plain.mode, plain.among], ['', [10, 20]]);
 });
 
-test('a collection by price: a common price and buyer, and other wallets for each gift', () => {
+test('a gift group by price: a common price and buyer, and other wallets for each gift', () => {
   const s = normalize({
     wallets: [fam(10, 'A'), fam(20, 'B'), fam(30, 'C'), fam(40, 'D'), fam(50, 'E')],
     pools: [{ id: 1, mode: 'p', price: 7367, by: 10, out: [50] }],

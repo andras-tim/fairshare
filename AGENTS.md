@@ -2,7 +2,7 @@
 
 ## Repo overview
 
-FairShare: a frontend-only expense and gift collection splitter whose whole state lives in the URL hash. See `README.md`
+FairShare: a frontend-only splitter of shared gifts, expenses and debts whose whole state lives in the URL hash. See `README.md`
 for the concepts and the layout.
 
 - Vue 3 single-file components with Vite, plain JavaScript (no TypeScript). `src/lib/` is framework-free logic,
@@ -38,7 +38,7 @@ The words on the page changed over time, the names in the code and in the link f
 |---|---|---|
 | project / projekt | `sheet` | the whole state; `openSheet()`, `newSheet` etc. mean a project |
 | wallet / pénztárca | `wallets` | the only source and target of money; people only make up a wallet |
-| collection / gyűjtés | `pools` | `mode`: `''` = equal parts, at most `per` per wallet, `'p'` = equal parts with no limit |
+| gift group / ajándékcsoport | `pools` | `mode`: `''` = equal parts, at most `per` per wallet, `'p'` = equal parts with no limit |
 | wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
 | recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
 | bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |
@@ -53,7 +53,10 @@ amounts, not what a label claims, so for every new or shortened text about money
 
 A change of the rules starts in README.md, with its example, then `calc.js`, its tests and the texts.
 
-One thing has one name on the page: the group is always a "collection" (never "group gift"), and what is in it is a "gift".
+One thing has one name on the page: the items page has "Shared gifts", "Shared expenses" and "Debts" (közös ajándékok,
+közös kiadások, tartozások). Gifts are in a "gift group" ("group" where the context is clear), never a "collection": that
+names our structure and sounds like collecting money. In Hungarian an expense is "kiadás", never "költség": "közös költség" is
+the monthly fee of a condominium.
 
 The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
 or that gifts are for children.
@@ -61,7 +64,7 @@ or that gifts are for children.
 **Three levels on the page:** the top bar acts on whole projects (new, share), under it are the name, undo and the menu of the
 open project, then the page with its items. An action goes to the level it affects.
 
-**Removing is a word at the end of what it removes** ("Remove collection"), never a × in a corner, which reads as "close".
+**Removing is a word at the end of what it removes** ("Remove gift group"), never a × in a corner, which reads as "close".
 A heading the user can rewrite is an `EditableTitle` (pencil and dashed line), a fixed one is a plain `h2`.
 A help text that explains a section is shown only while the section is empty.
 
