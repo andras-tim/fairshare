@@ -6,6 +6,7 @@
   --muted: #5c6761;
   --line: #e1e7e3;
   --rule: #c3cdc7; /* between the payers */
+  --edge: #7d8882; /* of a field */
   --accent: #1f6f50;
   --accent-fg: #fff;
   --soft: #e1eee7; /* buttons */
@@ -30,6 +31,7 @@
     --accent-fg: #0d1a14;
     --open: #212824;
     --rule: #45524b;
+    --edge: #75827b;
     --soft: #2a3b32;
     --soft-fg: #bfe5d0;
     --plus: #6fcf97;
@@ -113,7 +115,7 @@ input[type="text"], input[type="date"], select {
   font: inherit;
   color: inherit;
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 6px;
   padding: 6px 8px;
   width: 100%;

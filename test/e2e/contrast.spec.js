@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// Text contrast by WCAG 2.2 AA (1.4.3): 4.5:1, large text 3:1, on every page and panel, in the light and the dark mode.
+// Contrast by WCAG 2.2 AA: text 4.5:1, large text 3:1 (1.4.3), the edge of a field 3:1 (1.4.11), on every page and panel, in the light and the dark mode.
 test.use({ locale: 'en-US' });
 
 // Every text and hint that is shown, against the colours behind it. Runs in the page.
@@ -47,6 +47,19 @@ function lowContrast() {
   }
   for (const el of document.querySelectorAll('input, select')) {
     if (!el.checkVisibility()) continue;
+    if (el.matches('[type="text"], [type="date"], select')) { // the edge of a field (1.4.11): 3:1 to both sides
+      let around = [255, 255, 255];
+      const chain = [];
+      for (let e = el.parentElement; e; e = e.parentElement) chain.unshift(e);
+      for (const e of chain) {
+        const [r, g, b, a] = rgba(getComputedStyle(e).backgroundColor);
+        around = over([r, g, b], around, a);
+      }
+      const css = getComputedStyle(el);
+      const [r, g, b, a] = rgba(css.backgroundColor);
+      const got = Math.min(...[around, over([r, g, b], around, a)].map((c) => ratio(rgba(css.borderBottomColor).slice(0, 3), c)));
+      if (got < 3) found.add(`${got.toFixed(2)} edge of ${el.tagName}.${el.className}`);
+    }
     if (el.matches(':placeholder-shown')) { if (el.placeholder.trim()) measure(el, el.placeholder, '::placeholder'); } else measure(el, el.value);
   }
   return [...found];
