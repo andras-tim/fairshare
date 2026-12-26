@@ -44,19 +44,22 @@ function setPayer(id, on) {
   <div class="card item">
     <RemoveButton :item="item" />
     <div class="fields">
-      <label class="field"><span class="lbl">{{ t('giftFor') }}</span><PartySelect v-model="item.kid" :options="personOptions" :choose="false" /></label>
-      <label class="field"><span class="lbl">{{ t('price') }}</span><AmountInput v-model="item.price" :placeholder="pool.price ? String(pool.price) : undefined" /></label>
+      <label class="field wide"><span class="lbl">{{ t('giftFor') }}</span><PartySelect v-model="item.kid" :options="personOptions" :choose="false" /></label>
       <label class="field grow"><span class="lbl">{{ t('giftWhat') }}</span><input v-model="item.name" type="text" :placeholder="t('giftWhatPh')" /></label>
+      <label class="field"><span class="lbl">{{ t('price') }}</span><AmountInput v-model="item.price" :placeholder="pool.price ? String(pool.price) : undefined" /></label>
       <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="item.by" :options="buyerOptions" :choose="false" /></label>
-      <label v-if="pool.mode !== 'p' && item.kid" class="field">
+    </div>
+    <p v-if="res.info?.price && res.info.left" class="small muted">{{ t('leftNote', { amount: money(res.info.left) }) }} ({{ money(res.info.budget) }})</p>
+    <template v-if="res.info?.overage">
+      <p class="small warn">{{ t('overageNote', { amount: money(res.info.overage) }) }} ({{ money(res.info.budget) }})</p>
+      <label v-if="item.kid" class="field">
         <span class="lbl">{{ t('overage') }}</span>
         <select v-model="item.split">
           <option :value="false">{{ t('ownWallet', { name: walletLabel(idx.walletOf(item.kid)) }) }}</option>
           <option :value="true">{{ t('overSplit') }}</option>
         </select>
       </label>
-    </div>
-    <p v-if="res.info?.overage" class="small warn">{{ t('overageNote', { amount: money(res.info.overage) }) }} ({{ money(res.info.budget) }})</p>
+    </template>
     <details>
       <summary>{{ t('payers', { n: payers.length }) }}{{ each }}: {{ payers.map(walletLabel).join(', ') }}</summary>
       <div class="among">

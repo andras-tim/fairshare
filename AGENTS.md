@@ -2,7 +2,7 @@
 
 ## Repo overview
 
-FairShare: a frontend-only expense and group gift splitter whose whole state lives in the URL hash. See `README.md`
+FairShare: a frontend-only expense and gift collection splitter whose whole state lives in the URL hash. See `README.md`
 for the concepts and the layout.
 
 - Vue 3 single-file components with Vite, plain JavaScript (no TypeScript). `src/lib/` is framework-free logic,
@@ -52,8 +52,13 @@ amounts, not what a label claims, so for every new or shortened text about money
 
 A change of the rules starts in README.md, with its example, then `calc.js`, its tests and the texts.
 
+One thing has one name on the page: the group is always a "collection" (never "group gift"), and what is in it is a "gift".
+
 The wording stays neutral: a wallet can be a person, a couple, a family or a team. Do not write texts that assume a family
 or that gifts are for children.
+
+**One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
+it is split. A setting that only sometimes has an effect (who covers the overage) is shown only then.
 
 ## Adding a field to the state
 

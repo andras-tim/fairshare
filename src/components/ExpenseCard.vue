@@ -27,14 +27,6 @@ function weight(p, text) {
       <label class="field grow"><span class="lbl">{{ t('name') }}</span><input v-model="item.name" type="text" :placeholder="t('namePh')" /></label>
       <label class="field"><span class="lbl">{{ t('amount') }}</span><AmountInput v-model="item.amount" /></label>
       <label class="field"><span class="lbl">{{ t('paidBy') }}</span><PartySelect v-model="item.by" :options="walletOptions()" /></label>
-      <label class="field">
-        <span class="lbl">{{ t('splitMode') }}</span>
-        <select v-model="item.mode">
-          <option value="">{{ t('modeEqual') }}</option>
-          <option value="w">{{ t('modeWeights') }}</option>
-          <option value="x">{{ t('modeExact') }}</option>
-        </select>
-      </label>
     </div>
     <div class="field">
       <span class="lbl">{{ t('splitAmong') }}</span>
@@ -42,6 +34,14 @@ function weight(p, text) {
         <label v-for="w in sheet.wallets" :key="w.id" class="check"><input v-model="item.among" type="checkbox" :value="w.id" /> {{ wname(w) }}</label>
       </div>
     </div>
+    <label class="field">
+      <span class="lbl">{{ t('splitMode') }}</span>
+      <select v-model="item.mode">
+        <option value="">{{ t('modeEqual') }}</option>
+        <option value="w">{{ t('modeWeights') }}</option>
+        <option value="x">{{ t('modeExact') }}</option>
+      </select>
+    </label>
     <ul v-if="item.mode && among.length" class="parts">
       <li v-for="p in among" :key="p">
         <span class="grow">{{ walletLabel(p) }}</span>

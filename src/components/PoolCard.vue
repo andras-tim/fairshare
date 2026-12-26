@@ -53,9 +53,8 @@ function setIn(id, on) {
         </label>
         <label v-if="pool.mode === 'p'" class="field"><span class="lbl">{{ t('unitPrice') }}</span><AmountInput v-model="pool.price" /></label>
         <label v-else class="field"><span class="lbl">{{ t('perWallet') }}</span><AmountInput v-model="pool.per" /></label>
-        <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="pool.by" :options="[{ value: 0, label: t('recipient') }, ...walletOptions()]" :choose="false" /></label>
-        <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
       </div>
+      <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="pool.by" :options="[{ value: 0, label: t('recipient') }, ...walletOptions()]" :choose="false" /></label>
       <div class="field">
         <span class="lbl">{{ t('participants') }}</span>
         <div class="row wrap">
@@ -63,6 +62,7 @@ function setIn(id, on) {
             <input type="checkbox" :checked="!pool.out.includes(w.id)" @change="setIn(w.id, $event.target.checked)" /> {{ wname(w) }}
           </label>
         </div>
+        <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
       </div>
     </details>
     <GiftCard v-for="g in gifts" :key="g.id" :item="g" />

@@ -1,6 +1,6 @@
 # FairShare
 
-Split shared expenses and group gifts between people, couples, families or colleagues, in the browser. The whole state
+Split shared expenses and gift collections between people, couples, families or colleagues, in the browser. The whole state
 lives in the link, so a bookmark keeps it and sending the link shares it. Optionally several people can edit one shared
 sheet, which is stored encrypted for 2 weeks.
 
@@ -10,8 +10,8 @@ Live: https://andras-tim.github.io/fairshare/
 
 - **Wallet:** pays and receives money as one: a person, a couple, a family or a team. It holds its people (some
   optionally marked as children) and optional payment details: cash, bank account, Revolut, other, and the preferred one.
-- **Group gifts:** several wallets pay for one gift, instead of everyone buying small ones. The gifts are in collections;
-  a sheet can have any number of them, each with its own name, rules, participating wallets and gifts.
+- **Collection:** several wallets pay for each gift in it, instead of everyone buying small ones. A sheet can have any
+  number of collections, each with its own name, rules, participating wallets and gifts.
   - Each wallet pays an equal part of the price, with or without a limit per wallet (see "How a gift is split").
   - The paying wallets come from the collection, and any gift can have a list of its own.
   - The gift is bought by the recipient's wallet by default, by one wallet for the whole collection, or by any other.
@@ -53,6 +53,8 @@ remembers that choice (`localStorage`, the only thing kept there; written only w
 5. **Who gets the money:** the wallet that bought the gift. By default that is the recipient's wallet.
 
 Example: 7 wallets, the limit is 5000, so 6 wallets pay and the budget is 30 000.
+
+The page shows both ways how far a gift is from its budget: what is left of it, or by how much it is over.
 
 | price | each of the 6 paying wallets | the recipient's wallet |
 |---|---|---|

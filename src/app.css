@@ -187,7 +187,7 @@ footer { margin: 32px 0 12px; }
   .item { padding-right: 10px; padding-top: 30px; }
   .item > .rm { top: 2px; right: 2px; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .fields > .grow, .fields > .tag { grid-column: 1 / -1; }
+  .fields > .grow, .fields > .wide, .fields > .tag { grid-column: 1 / -1; }
   .fields > .tag { justify-self: start; position: absolute; top: 8px; left: 10px; }
   .fields .field select, .fields input.amount { width: 100%; max-width: 100%; }
   .field:not(.grow) select { max-width: 100%; }

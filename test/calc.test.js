@@ -29,6 +29,8 @@ test('gift below budget: the price is split', () => {
   const s = pool([{ id: 1, t: 'g', kid: 12, price: 24000 }]);
   assert.equal(Object.values(owed(s, s.items[0])).reduce((a, b) => a + b), 24000);
   assert.equal(owed(s, s.items[0])[20], 4000);
+  const { left, overage } = itemShares(s, s.items[0]).info;
+  assert.deepEqual([left, overage], [6000, 0]);
 });
 
 test('gift over budget: the family covers the overage by default', () => {

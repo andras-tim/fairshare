@@ -15,7 +15,7 @@ test('example, live typing and the URL round trip', async ({ page, browser }) =>
   await loadExample(page);
 
   // The edited field stays the same node while the page updates around it (keeps keyboard suggestions).
-  const price = page.locator('.card.item').first().getByRole('textbox').nth(0);
+  const price = page.locator('.card.item').first().locator('input.amount');
   await price.fill('16000');
   await expect(page.locator('.card.item').first().locator('.warn')).toContainText(/1\D?000/);
   await price.pressSequentially('5,');
@@ -82,6 +82,10 @@ test('a second collection, and only wallets wherever money comes from or goes to
 
   const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
   await expect(pools.nth(0).locator('.item').first().getByLabel('Bought by').first().locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", ...wallets.slice(1)]);
+  await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by')).toHaveCount(0);
+  await pools.nth(0).locator('.item').first().getByLabel('Price').fill('14000');
+  await expect(pools.nth(0).locator('.item').first()).toContainText(/Under budget by .*1,000/);
+  await pools.nth(0).locator('.item').first().getByLabel('Price').fill('16000');
   await expect(pools.nth(0).locator('.item').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", 'everyone, equally']);
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
   for (const label of ['Paid by', 'Who owes', 'To whom']) {
@@ -125,7 +129,7 @@ test('a shared sheet follows the edits of everyone, and a copy of it can be kept
   await expect(title(other)).toHaveValue('Christmas');
 
   // Both edit at once: another field each.
-  const price = (p) => p.locator('.pool .item').first().getByRole('textbox').nth(0);
+  const price = (p) => p.locator('.pool .item').first().locator('input.amount');
   await title(page).fill('Christmas 2027');
   await price(other).fill('16000');
   await expect(price(page)).toHaveValue('16000', { timeout: 15000 });
@@ -207,7 +211,7 @@ test('a sheet of colleagues from scratch, without children', async ({ page }) =>
   await page.getByRole('button', { name: 'For everyone (3)' }).click();
   await expect(page.locator('.pool .item')).toHaveCount(3);
   await expect(page.locator('.pool .item select').first().locator('option:checked')).toHaveText('Kim');
-  await page.locator('.pool .item').first().getByRole('textbox').nth(0).fill('5000');
+  await page.locator('.pool .item').first().locator('input.amount').fill('5000');
   await page.getByRole('button', { name: '3. Result' }).click();
   await page.locator('.balances summary').first().click();
   await expect(page.locator('.balances .lines').first()).toContainText('Gift: Kim');

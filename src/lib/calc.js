@@ -119,7 +119,7 @@ export function itemShares(state, item, idx = buildIndex(state)) {
     const contributors = giftWallets(state, pool, item, idx);
     const n = contributors.length;
     const budget = pool.mode === 'p' ? price : per * n;
-    const info = { kidWallet, buyerWallet, budget, price, overage: Math.max(0, price - budget), n };
+    const info = { kidWallet, buyerWallet, budget, price, overage: Math.max(0, price - budget), left: Math.max(0, budget - price), n };
     if (price <= 0) return { shares: [], info, error: 'price' };
     if (!n) return { shares: [], info, error: 'pool' };
 
