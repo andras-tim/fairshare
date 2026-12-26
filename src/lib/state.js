@@ -159,7 +159,7 @@ export function exampleState() {
       { id: 10, name: 'Grandma Helen', people: [{ id: 11, name: 'Helen' }], acct: '44444444-55555555-66666666' },
       { id: 12, name: 'Ivan', people: [{ id: 13, name: 'Ivan' }], rev: '@ivan' },
     ],
-    pools: [{ id: 19, name: 'Children', per: 5000 }],
+    pools: [{ id: 19, name: 'Christmas gifts', per: 5000 }],
     items: [
       { id: 14, t: 'g', pool: 19, kid: 4, name: 'Bike', price: 15000 },
       { id: 15, t: 'g', pool: 19, kid: 5, name: 'LEGO set', price: 21000 },
