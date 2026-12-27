@@ -12,7 +12,7 @@ import { PROJECTS_KEY, dropProject, findProject, putProject, readProjects } from
 export const PAGES = ['setup', 'items', 'result'];
 
 const sheet = ref(emptyState());
-const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', openItem: 0, closedPools: [], loadError: false, toast: '', kept: '' }); // kept: the id of the open project on this device
+const view = reactive({ page: 'items', me: 0, langOverride: '', panel: '', openItem: 0, fresh: 0, closedPools: [], loadError: false, toast: '', kept: '' }); // fresh: the id of what was just added, it gets the cursor (fresh.js); kept: the id of the open project on this device
 // The shared sheet, if the page shows one. `ready`: its contents have arrived.
 const SHARE_API = import.meta.env.VITE_SHARE_API ?? '';
 const shared = reactive({ available: !!SHARE_API, busy: false, secret: '', ready: false, status: '', exp: 0 });
@@ -388,15 +388,41 @@ function payMethods(w) {
 
 const walletLabel = (id) => wname(idx.value.wallets.get(id));
 
+// Who gets a gift, and what: all of it, or what one wallet bought.
+const personName = (it) => (it.kid ? idx.value.people.get(it.kid)?.name || walletLabel(idx.value.walletOf(it.kid)) : it.who.trim());
+function thingNames(it, buyer = 0) {
+  const pool = sheet.value.pools.find((p) => p.id === it.pool);
+  const byOf = (x) => idx.value.walletOf(x.by || pool?.by) ?? idx.value.walletOf(it.kid);
+  return it.list.filter((x) => !buyer || byOf(x) === buyer).map((x) => x.name).filter(Boolean).join(', ');
+}
+
 const walletOptions = () => sheet.value.wallets.map((w) => ({ value: w.id, label: wname(w) }));
 
 function refCount(ids) {
   const set = new Set(ids);
-  return [...sheet.value.items, ...sheet.value.pools].filter((it) => [it.kid, it.by, it.from, it.to, ...(it.among ?? [])].some((x) => set.has(x))).length;
+  return [...sheet.value.items, ...sheet.value.pools].filter((it) => [it.kid, it.by, it.from, it.to, ...(it.among ?? []), ...(it.list ?? []).map((x) => x.by)].some((x) => set.has(x))).length;
 }
 
-function togglePaid(item, key, on) {
-  item.paid = on ? [...new Set([...item.paid, key])] : item.paid.filter((x) => x !== key);
+// A gift can have several buyers, so there it is told who has paid whom.
+function togglePaid(item, share, on) {
+  const [field, key] = item.t === 'g' ? ['paidTo', `${share.debtorWallet}>${share.creditorWallet}`] : ['paid', share.debtor];
+  item[field] = on ? [...new Set([...item[field], key])] : item[field].filter((x) => x !== key);
+}
+
+const recipientOf = (it) => (it.kid ? `${it.kid}` : it.who.trim());
+
+// Another gift of the group for the same person: one person has one budget, so they belong together.
+const twinOf = (gift) => recipientOf(gift) && sheet.value.items.find((it) => it !== gift && it.t === 'g' && it.pool === gift.pool && recipientOf(it) === recipientOf(gift));
+
+// Puts the things of a gift into the other one of the same person. A share stays paid only if it was in both.
+function mergeGift(gift) {
+  const into = twinOf(gift);
+  if (!into) return;
+  for (const x of gift.list) if (x.name || x.price || !gift.list[1]) into.list.push({ ...x, id: nextId(sheet.value) });
+  into.paidTo = into.paidTo.filter((k) => gift.paidTo.includes(k));
+  removeItem(gift);
+  view.openItem = into.id;
+  view.fresh = into.list.at(-1).name ? 0 : into.list.at(-1).id;
 }
 
 function removeItem(item) {
@@ -427,41 +453,44 @@ const add = {
     const w = { id: nextId(s), name: '', people: [], cash: false, acct: '', rev: '', other: '', pref: '' };
     w.people.push({ id: nextId(s), name: '', kid: false });
     s.wallets.push(w);
-    view.openItem = w.id;
+    view.openItem = view.fresh = w.id;
     view.page = 'setup'; // the first wallet would leave the setup page
   },
   person(w) {
-    w.people.push({ id: nextId(sheet.value), name: '', kid: false });
+    w.people.push({ id: (view.fresh = nextId(sheet.value)), name: '', kid: false });
   },
   // A new pool starts with the settings of the last one.
   pool() {
     const s = sheet.value;
     const last = s.pools.at(-1);
-    s.pools.push({ id: nextId(s), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])], mode: last?.mode ?? '', price: 0, by: 0 });
+    s.pools.push({ id: (view.fresh = nextId(s)), name: '', per: last?.per ?? 5000, own: last?.own ?? false, out: [...(last?.out ?? [])], mode: last?.mode ?? '', price: 0, by: 0, over: last?.over ?? '' });
   },
   gift(pool, kid = 0) {
     const s = sheet.value;
-    s.items.push({ id: nextId(s), t: 'g', name: '', paid: [], pool: pool.id, kid, by: 0, price: 0, over: '', among: [] });
-    view.openItem = s.items.at(-1).id;
+    s.items.push({ id: nextId(s), t: 'g', pool: pool.id, kid, who: '', list: [{ id: nextId(s), name: '', price: 0, by: 0 }], over: '', among: [], paidTo: [] });
+    view.openItem = view.fresh = s.items.at(-1).id;
+  },
+  thing(gift) {
+    gift.list.push({ id: (view.fresh = nextId(sheet.value)), name: '', price: 0, by: 0 });
   },
   gifts(pool, people) {
     for (const p of people) add.gift(pool, p.id);
-    view.openItem = 0;
+    view.openItem = view.fresh = 0;
   },
   expense() {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'e', name: '', paid: [], by: 0, amount: 0, among: s.wallets.map((w) => w.id), mode: '', wt: {}, ex: {} });
-    view.openItem = s.items.at(-1).id;
+    view.openItem = view.fresh = s.items.at(-1).id;
   },
   debt() {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'd', name: '', paid: [], from: 0, to: 0, amount: 0 });
-    view.openItem = s.items.at(-1).id;
+    view.openItem = view.fresh = s.items.at(-1).id;
   },
   payment(from = 0, to = 0, amount = 0) {
     const s = sheet.value;
     s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount, date: today() });
-    if (!amount) view.openItem = s.items.at(-1).id;
+    if (!amount) view.openItem = view.fresh = s.items.at(-1).id;
   },
 };
 
@@ -469,7 +498,7 @@ export function useStore() {
   return {
     walletColor, dayText, payMethods, sheet, view, page, lang, t, idx, encoded, undoStack, redoStack,
     setLang, undo, redo, save, load, shareUrl, copy, toast, goPage, goHome,
-    money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, removeItem, removePool, giftless, add,
+    money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, twinOf, mergeGift, personName, thingNames, removeItem, removePool, giftless, add,
     projects, kept, keepOpen, openProject, removeProject, openLastVersion,
     shared, publish, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,
   };

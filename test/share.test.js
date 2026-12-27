@@ -14,22 +14,25 @@ const edited = (state, fn) => {
 test('merge keeps the changes of both sides', () => {
   const base = exampleState();
   const mine = edited(base, (s) => {
-    s.items[0].price = 16000;
+    s.items[0].list[0].price = 16000;
     s.items[3].among = [1, 6, 10];
-    s.items[0].paid = [6];
+    s.items[0].paidTo = ['6>1'];
+    s.items[1].list.push({ id: 801, name: 'Book', price: 1, by: 6 });
     s.items.push({ id: 900, t: 'd', name: 'mine', paid: [], from: 1, to: 6, amount: 1 });
   });
   const theirs = edited(base, (s) => {
     s.title = 'Xmas';
-    s.items[0].name = 'Red bike';
-    s.items[0].paid = [10];
+    s.items[0].list[0].name = 'Red bike';
+    s.items[1].list.push({ id: 802, name: 'Ball', price: 2, by: 10 });
+    s.items[0].paidTo = ['10>1'];
     s.wallets[1].people.push({ id: 901, name: 'Hal', kid: false });
     s.items.splice(4, 1);
   });
   const m = merge(base, mine, theirs);
   assert.equal(m.title, 'Xmas');
-  assert.deepEqual([m.items[0].price, m.items[0].name], [16000, 'Red bike']);
-  assert.deepEqual(m.items[0].paid.sort(), [10, 6]);
+  assert.deepEqual([m.items[0].list[0].price, m.items[0].list[0].name], [16000, 'Red bike']);
+  assert.deepEqual(m.items[0].paidTo.sort(), ['10>1', '6>1']);
+  assert.deepEqual(m.items[1].list.map((x) => x.name), ['LEGO set', 'Ball', 'Book'], 'two people add to the same gift');
   assert.deepEqual(m.items[3].among, [1, 6, 10]);
   assert.equal(m.wallets[1].people.at(-1).name, 'Hal');
   assert.deepEqual(m.items.map((it) => it.id), [14, 15, 16, 17, 900], 'the removed one is gone, the added one is there');
@@ -37,12 +40,12 @@ test('merge keeps the changes of both sides', () => {
 
 test('merge: mine wins the same field, an edited item survives its removal', () => {
   const base = exampleState();
-  const mine = edited(base, (s) => { s.title = 'A'; s.items[0].price = 1; });
+  const mine = edited(base, (s) => { s.title = 'A'; s.items[0].list[0].price = 1; });
   const theirs = edited(base, (s) => { s.title = 'B'; s.items = s.items.slice(1); });
   const m = merge(base, mine, theirs);
   assert.equal(m.title, 'A');
-  assert.equal(m.items.find((it) => it.id === 14).price, 1);
-  assert.equal(merge(base, theirs, mine).items.find((it) => it.id === 14).price, 1);
+  assert.equal(m.items.find((it) => it.id === 14).list[0].price, 1);
+  assert.equal(merge(base, theirs, mine).items.find((it) => it.id === 14).list[0].price, 1);
 });
 
 test('sealed data opens only with the same secret, the id does not reveal it', async () => {
@@ -98,13 +101,13 @@ test('two pages converge after simultaneous edits, also after an outage', async 
   await b.sync.open();
   assert.deepEqual(b.state, a.state);
 
-  a.state.items[0].price = 111;
-  b.state.items[1].price = 222;
+  a.state.items[0].list[0].price = 111;
+  b.state.items[1].list[0].price = 222;
   await a.sync.open();
   await b.sync.open(); // refused as outdated, merged and stored
   await a.sync.open();
   assert.deepEqual(a.state, b.state);
-  assert.deepEqual(a.state.items.slice(0, 2).map((it) => it.price), [111, 222]);
+  assert.deepEqual(a.state.items.slice(0, 2).map((it) => it.list[0].price), [111, 222]);
 
   store.down = true;
   a.state.title = 'offline';

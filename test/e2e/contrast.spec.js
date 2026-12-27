@@ -105,8 +105,13 @@ for (const colorScheme of ['light', 'dark']) {
       const lines = page.locator('main .shell');
       for (let i = 0; i < await lines.count(); i++) {
         await lines.nth(i).locator('.shead').first().click();
+        const more = lines.nth(i).getByRole('button', { name: 'Add another thing' });
+        if (await more.count()) {
+          await more.click();
+          await lines.nth(i).locator('.things select').last().selectOption({ label: 'Ivan' });
+        }
         await check(page, `${name}, line ${i + 1} open`);
-        await lines.nth(i).locator('.chev').first().click();
+        await lines.nth(i).locator('.chev, button.shead').first().click();
       }
     }
     await panel(page.locator('.payerline').first().getByRole('button', { name: 'Share' }), 'menu of a receipt');

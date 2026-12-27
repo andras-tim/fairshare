@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { PAY_METHODS } from '../lib/state.js';
+import { vFresh } from '../fresh.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ wallet: { type: Object, required: true } });
@@ -24,7 +25,7 @@ function removePerson(p) {
 <template>
   <div class="card wallet">
     <ul class="people">
-      <li v-for="p in wallet.people" :key="p.id" class="row">
+      <li v-for="p in wallet.people" :key="p.id" v-fresh="p.id" class="row">
         <input v-model="p.name" type="text" class="grow" autocapitalize="words" :placeholder="t('personName')" />
         <label class="check"><input v-model="p.kid" type="checkbox" /> {{ t('child') }}</label>
         <button type="button" class="icon" :title="t('remove')" :aria-label="t('remove')" @click="removePerson(p)">×</button>

@@ -1,7 +1,8 @@
 <script setup>
 // One line about an item or a wallet; a tap opens its full editor. One is open at a time.
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import EditableTitle from './EditableTitle.vue';
+import { vFresh } from '../fresh.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({
@@ -19,9 +20,6 @@ const props = defineProps({
 });
 const { view, t, walletColor } = useStore();
 const open = computed(() => view.openItem === props.id);
-const root = ref(null);
-// A new one starts with its name.
-onMounted(() => open.value && props.edit && !props.edit.name && root.value.querySelector('.editable input').focus());
 const onHead = (e) => e.target.closest('.editable') || (view.openItem = 0);
 const ICONS = {
   gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-5-2-4 1.5.5 2 4 2 4zM12 7c5 0 5-5 2-4-1.5.5-2 4-2 4z',
@@ -32,7 +30,7 @@ const ICONS = {
 </script>
 
 <template>
-  <div ref="root" class="shell" :class="{ open }">
+  <div v-fresh="id" class="shell" :class="{ open }">
     <div v-if="open && edit" class="shead" @click="onHead">
       <span class="badge" :style="who ? { background: walletColor(who), color: '#1b1033' } : {}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[icon]" /></svg>

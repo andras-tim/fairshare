@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed } from 'vue';
 import PoolCard from './PoolCard.vue';
 import ItemShell from './ItemShell.vue';
 import { useStore } from '../store.js';
@@ -7,22 +7,14 @@ import { useStore } from '../store.js';
 const { sheet, t, add } = useStore();
 const expenses = computed(() => sheet.value.items.filter((it) => it.t === 'e'));
 const debts = computed(() => sheet.value.items.filter((it) => it.t === 'd'));
-const gifts = ref(null);
-
-// The new card gets the cursor in its name, so it is seen what appeared.
-async function addPool() {
-  add.pool();
-  await nextTick();
-  [...gifts.value.querySelectorAll('.pool .editable input')].at(-1).focus();
-}
 </script>
 
 <template>
-  <section ref="gifts" class="gifts">
+  <section class="gifts">
     <h2>{{ t('giftPools') }}</h2>
     <p class="muted small">{{ t('giftPoolHelp') }}</p>
     <PoolCard v-for="p in sheet.pools" :key="p.id" :pool="p" />
-    <button type="button" @click="addPool">+ {{ t('addPool') }}</button>
+    <button type="button" @click="add.pool()">+ {{ t('addPool') }}</button>
   </section>
 
   <section>

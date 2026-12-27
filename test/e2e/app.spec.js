@@ -96,13 +96,14 @@ test('a second gift group, and only wallets wherever money comes from or goes to
   const wallets = ['Anna & Ben', 'Eve & Frank', 'Grandma Helen', 'Ivan'];
   await open(pools.nth(0).locator('.shell').first());
   await expect(pools.nth(0).locator('.shell').first().getByLabel('Bought by').first().locator('option')).toHaveText(["Anna & Ben (recipient's wallet)", ...wallets.slice(1)]);
-  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by')).toHaveCount(0);
+  // It is agreed in advance, so the rule is there within the budget too.
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(['Anna & Ben (buyer and recipient) (as in the group)', 'everyone, equally']);
   await pools.nth(0).locator('.shell').first().getByLabel('Price').fill('14000');
   await expect(pools.nth(0).locator('.shell').first()).toContainText(/Under budget by .*1,000/);
   await pools.nth(0).locator('.shell').first().getByLabel('Price').fill('16000');
-  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(['Anna & Ben (buyer and recipient)', 'everyone, equally']);
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(['Anna & Ben (buyer and recipient) (as in the group)', 'everyone, equally']);
   await pools.nth(0).locator('.shell').first().getByLabel('Bought by').selectOption({ label: 'Ivan' });
-  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Ivan (buyer's wallet)", "Anna & Ben (recipient's wallet)", 'everyone, equally']);
+  await expect(pools.nth(0).locator('.shell').first().getByLabel('Overage covered by').locator('option')).toHaveText(["Ivan (buyer's wallet) (as in the group)", "Anna & Ben (recipient's wallet)", 'everyone, equally']);
   await pools.nth(0).locator('.shell').first().getByLabel('Bought by').selectOption({ index: 0 });
   await expect(page.locator('.among').first().locator('label')).toHaveText(wallets);
   for (const [label, name] of [['Paid by', 'Dinner'], ['Who owes', 'Concert ticket'], ['To whom', 'Concert ticket']]) {
@@ -279,6 +280,7 @@ test('calendars: one price, one buyer, other wallets pay for each', async ({ pag
   for (const who of ['Helen', 'Eve']) {
     await pool.getByRole('button', { name: 'Add gift' }).click();
     await pool.getByRole('button', { name: 'For one person' }).click();
+    await expect(pool.locator('.shell').last().locator('select').first()).toBeFocused();
     await pool.locator('.shell').last().locator('select').first().selectOption({ label: who });
   }
   const [helen, eve] = [pool.locator('.shell').first(), pool.locator('.shell').last()];
@@ -491,4 +493,96 @@ test('the logo leaves a shared project, which stays in the list', async ({ page 
   await expect(page.locator('header .projects li')).toHaveCount(1);
   await expect(page.locator('header .projects .ptag')).toHaveText('Shared');
   await expect(page.locator('input.title')).toHaveValue('');
+});
+
+test('one person has one gift line in a group: several things and buyers, one budget', async ({ page }) => {
+  await loadExample(page);
+  const pool = page.locator('.pool').first();
+  const lines = pool.locator('.shell');
+  await expect(lines.locator('strong')).toHaveText(['Cleo', 'Dan', 'Gus']);
+  await open(lines.nth(1));
+  const dan = lines.nth(1);
+  await dan.getByRole('button', { name: 'Add another thing' }).click();
+  await expect(dan.locator('.things input').nth(2)).toBeFocused(); // the name of the new one
+  await page.keyboard.type('Ball');
+  await dan.locator('.things input.amount').nth(1).fill('9000');
+  await dan.getByLabel('Bought by').nth(1).selectOption({ label: 'Ivan' });
+  await expect(dan).toContainText(/Budget: 3 × .*5,000 = .*15,000/);
+  await expect(dan).toContainText(/Over budget by .*15,000/);
+  await expect(dan.getByLabel('Overage covered by').locator('option').first()).toHaveText('the buyers, in proportion (as in the group)');
+  await dan.locator('summary').last().click();
+  await expect(dan.locator('.shares li').first()).toContainText('Eve & Frank → Anna & Ben');
+  await expect(dan.locator('.shares li').nth(1)).toContainText('Eve & Frank → Ivan');
+  await dan.locator('.shares').getByRole('checkbox').first().check();
+  await expect(dan.locator('.shares').getByRole('checkbox', { checked: true })).toHaveCount(1); // not the other buyer
+
+  // A new gift for somebody who has one is added to that one.
+  await pool.getByRole('button', { name: 'Add gift' }).click();
+  await page.getByRole('button', { name: 'For one person' }).click();
+  await expect(lines).toHaveCount(4);
+  await expect(lines.last()).toContainText('Choose who gets it');
+  await lines.last().locator('select').first().selectOption({ label: 'Gus' });
+  await expect(lines).toHaveCount(3);
+  await expect(lines.last().locator('.things li')).toHaveCount(2);
+  await expect(lines.last().locator('.things input').nth(2)).toBeFocused();
+  await lines.last().getByRole('button', { name: 'Remove this thing' }).last().click();
+  await expect(lines.last().locator('.things li')).toHaveCount(1);
+
+  // Somebody outside the wallets has a name.
+  await pool.getByRole('button', { name: 'Add gift' }).click();
+  await page.getByRole('button', { name: 'For one person' }).click();
+  await lines.last().locator('select').first().selectOption({ label: 'someone else…' });
+  await lines.last().getByLabel('Their name').fill('Uncle Joe');
+  await expect(lines.last().locator('.stext strong')).toHaveText('Uncle Joe');
+});
+
+test('two lines of one person in an older link stay apart until they are merged', async ({ page }) => {
+  await page.goto('./#s=hY6xDoIwGITf5eZ_qCBquqmDcfIBTIdGqmkoLYEGTUjf3RQQQhhc7777ch1a8JTgtTcKHDeTg2DVx4MnjPCWxijfgN876Bx8Q7CyjOTRWglCpVwVl2OfLPtAQ5xO8dkoB0LRy4L4AdsJuLbSrr3Zsg8iCELlnJmv7Sbkop--6R01eMYYi7D2qpzhPcGD44VpdNKFwuDsXcX4u6r1Q4Fvo2Y8e1iPpTH_xiJ8AQ');
+  const lines = page.locator('.pool .shell');
+  await expect(lines.locator('strong')).toHaveText(['Cleo', 'Cleo']);
+  await open(lines.first());
+  await expect(lines.first()).toContainText('Budget: 1 ×');
+  await lines.first().getByRole('button', { name: 'Merge them under one budget' }).click();
+  await expect(lines).toHaveCount(1);
+  await expect(lines.locator('.things li')).toHaveCount(2);
+  await expect(lines).toContainText(/Over budget by .*3,000/);
+});
+
+test('the rule of a group is followed by its gifts', async ({ page }) => {
+  await loadExample(page);
+  const pool = page.locator('.pool').first();
+  await pool.locator('summary').first().click();
+  await pool.getByLabel('Overage covered by').first().selectOption({ label: 'everyone, equally' });
+  await open(pool.locator('.shell').nth(1));
+  await expect(pool.locator('.shell').nth(1).getByLabel('Overage covered by').locator('option').first()).toHaveText('everyone, equally (as in the group)');
+});
+
+test('whatever is added gets the cursor in its first field', async ({ page }) => {
+  await loadExample(page);
+  const at = () => page.evaluate(() => { const e = document.activeElement; const b = e.getBoundingClientRect(); return [e.placeholder || e.tagName, document.elementFromPoint(b.x + 8, b.y + b.height / 2) === e]; });
+  const added = async (name, field) => {
+    await page.getByRole('button', { name }).last().click();
+    await expect.poll(at, name).toEqual([field, true]); // and it is not under a bar
+  };
+  await added('Add gift group', 'Name, e.g. Birthdays or Calendars');
+  await added('Add expense', 'What was it for?');
+  await added('Add debt', 'What is it for?');
+  await tab(page, 'Wallets').click();
+  await added('Add wallet', 'Wallet name');
+  await added('Add person', 'Name');
+  await tab(page, 'Result').click();
+  await added('Add payment', 'SELECT');
+});
+
+test('an open panel stands out from the page', async ({ page }) => {
+  await loadExample(page);
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    for (const b of [page.getByRole('button', { name: 'Projects' }), tag(page)]) {
+      await b.click();
+      const look = await page.locator('.panel').evaluate((e) => { const c = getComputedStyle(e); return { edge: c.borderBottomWidth, dim: c.boxShadow.includes('0.5)'), same: c.backgroundColor === getComputedStyle(document.body).backgroundColor }; });
+      expect(look).toEqual({ edge: '1px', dim: true, same: false });
+      await page.keyboard.press('Escape');
+    }
+  }
 });

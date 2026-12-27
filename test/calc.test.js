@@ -267,3 +267,54 @@ test('each pair settles its own debt by default; a link from before v3 stays mer
   assert.equal(normalize({ v: 2, simplify: 0 }).simplify, false);
   for (const simplify of [true, false]) assert.equal(normalize(compact({ ...exampleState(), simplify })).simplify, simplify);
 });
+
+// One recipient, one budget: 4 wallets pay at most 5000 each, whatever the number of the things and of their buyers.
+const several = (list, more = {}, poolMore = {}) => normalize({
+  v: 4,
+  wallets: [fam(10, 'A', ['a1']), fam(20, 'B'), fam(30, 'C'), fam(40, 'D'), fam(50, 'E')],
+  pools: [{ id: 1, per: 5000, ...poolMore }],
+  items: [{ id: 2, t: 'g', pool: 1, kid: 12, list: list.map(([price, by], i) => ({ id: i + 3, price, by })), ...more }],
+});
+const flows = (s) => itemShares(s, s.items[0]).shares.map((x) => [x.debtorWallet, x.creditorWallet, x.units]);
+const gotBy = (s, w) => flows(s).filter(([, to]) => to === w).reduce((n, [, , u]) => n + u, 0);
+
+test('several things of one buyer are one gift with one budget', () => {
+  const s = several([[15000, 0], [10000, 0]]);
+  assert.deepEqual(owed(s, s.items[0]), { 20: 5000, 30: 5000, 40: 5000, 50: 5000, 10: 'self' });
+  assert.equal(itemShares(s, s.items[0]).info.overage, 5000);
+});
+
+test('several buyers get the money in proportion, and cover the overage in proportion', () => {
+  const s = several([[15000, 10], [10000, 20]]);
+  assert.deepEqual(flows(s), [[20, 10, 3000], [20, 20, 4000], [30, 10, 3000], [30, 20, 2000], [40, 10, 3000], [40, 20, 2000], [50, 10, 3000], [50, 20, 2000], [10, 10, 3000]]);
+  assert.deepEqual([gotBy(s, 10), gotBy(s, 20)], [15000, 10000]);
+  assert.deepEqual(balances(s).bal.get(20), 10000 - 5000 - 2000, 'its own part and its part of the overage');
+});
+
+test('several buyers: each gets exactly what it spent, whoever covers the overage', () => {
+  for (const over of ['b', 'r', 'e']) {
+    for (const prices of [[1, 1], [9999, 3334], [20001, 7], [12345, 23456]]) {
+      const s = several([[prices[0], 30], [prices[1], 20]], { over });
+      assert.deepEqual([gotBy(s, 30), gotBy(s, 20)], prices, `${over} ${prices}`);
+      assert.ok(flows(s).every(([, , u]) => u > 0));
+    }
+  }
+});
+
+test('the rule of the group covers the overage, unless the gift has its own', () => {
+  const part = (over, group) => owed(several([[26000, 20]], { over }, { over: group }), several([[26000, 20]], { over }, { over: group }).items[0])[10];
+  assert.deepEqual([part('', ''), part('', 'r'), part('', 'e'), part('b', 'r'), part('r', '')], [undefined, 6000, 1200, undefined, 6000]);
+});
+
+test('a thing without a price does not hide the others, and the common price is only for a gift of one thing', () => {
+  const s = several([[8000, 10], [0, 20]], {}, { mode: 'p', price: 7000 });
+  const res = itemShares(s, s.items[0]);
+  assert.deepEqual([res.error, res.info.price, res.shares.length], ['price', 8000, 4]);
+  assert.equal(itemShares(several([[0, 10]], {}, { mode: 'p', price: 7000 }), several([[0, 10]]).items[0]).info.price, 7000);
+});
+
+test('what is paid to one buyer is not paid to another', () => {
+  const s = several([[4000, 10], [4000, 20]], { paidTo: ['30>10', 'x'] });
+  assert.deepEqual(s.items[0].paidTo, ['30>10']);
+  assert.deepEqual(itemShares(s, s.items[0]).shares.filter((x) => x.debtorWallet === 30).map((x) => x.paid), [true, false]);
+});

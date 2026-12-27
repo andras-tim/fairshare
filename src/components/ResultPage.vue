@@ -6,7 +6,7 @@ import SendReceipts from './SendReceipts.vue';
 import { balances, receipts, transfers, itemShares, decimalsFor, toUnits } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
-const { sheet, view, idx, dayText, payMethods, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
+const { sheet, view, idx, dayText, payMethods, personName, thingNames, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
 
 const focus = computed(() => (idx.value.wallets.has(view.me) ? view.me : 0));
 const bal = computed(() => balances(sheet.value).bal);
@@ -28,10 +28,10 @@ const payers = computed(() => {
 const shown = computed(() => (focus.value ? [idx.value.wallets.get(focus.value)] : sheet.value.wallets));
 const payments = computed(() => sheet.value.items.filter((it) => it.t === 'p'));
 
-function itemLabel(it) {
+function itemLabel(it, buyer) {
   if (it.t === 'g') {
-    const who = it.kid ? idx.value.people.get(it.kid)?.name || walletLabel(idx.value.walletOf(it.kid)) : '';
-    const what = who && it.name ? `${who} (${it.name})` : who || it.name || '?';
+    const [who, things] = [personName(it), thingNames(it, buyer)];
+    const what = who && things ? `${who} (${things})` : who || things || '?';
     return `${sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat')}: ${what}`;
   }
   if (it.t === 'p') return [it.name || t.value('payment'), dayText(it.date)].filter(Boolean).join(', ');
@@ -43,8 +43,8 @@ function walletLines(wid) {
   const dec = decimalsFor(sheet.value.cur);
   const lines = [];
   sheet.value.items.forEach((it) => {
-    const label = itemLabel(it);
     if (it.t === 'p') {
+      const label = itemLabel(it);
       const u = toUnits(it.amount, dec);
       if (it.from === wid) lines.push({ key: `${it.id}`, label, other: it.to, u, paid: true, pay: true });
       if (it.to === wid) lines.push({ key: `${it.id}`, label, other: it.from, u: -u, paid: true, pay: true });
@@ -52,8 +52,9 @@ function walletLines(wid) {
     }
     for (const s of itemShares(sheet.value, it, idx.value).shares) {
       if (s.self) continue;
-      if (s.debtorWallet === wid) lines.push({ key: `${it.id}.${s.debtor}`, label, other: s.creditorWallet, u: -s.units, paid: s.paid });
-      if (s.creditorWallet === wid) lines.push({ key: `${it.id}.${s.debtor}`, label, other: s.debtorWallet, u: s.units, paid: s.paid });
+      const [label, key] = [itemLabel(it, s.creditorWallet), `${it.id}.${s.debtor}.${s.creditorWallet}`];
+      if (s.debtorWallet === wid) lines.push({ key, label, other: s.creditorWallet, u: -s.units, paid: s.paid });
+      if (s.creditorWallet === wid) lines.push({ key, label, other: s.debtorWallet, u: s.units, paid: s.paid });
     }
   });
   return lines;

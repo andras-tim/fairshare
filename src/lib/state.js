@@ -5,7 +5,7 @@ export const PAY_METHODS = ['cash', 'acct', 'rev', 'other'];
 
 export function emptyState() {
   return {
-    v: 3,
+    v: 4,
     title: '',
     cur: 'HUF',
     simplify: false,
@@ -38,7 +38,7 @@ const day = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) && Date.parse(v) ? v : '');
 const bool = (v) => v === true || v === 1;
 
 // v1 links hold one pool in `gift`; it becomes the first pool. Its gifts counted even with the pool switched off.
-const poolOf = (g) => ({ name: str(g.name), per: num(g.per), own: bool(g.own), out: ints(g.out), mode: g.mode === 'p' ? 'p' : '', price: num(g.price) });
+const poolOf = (g) => ({ name: str(g.name), per: num(g.per), own: bool(g.own), out: ints(g.out), mode: g.mode === 'p' ? 'p' : '', price: num(g.price), over: ['r', 'e'].includes(g.over) ? g.over : '' });
 
 // Expense participants of older links may be people: they are merged into their wallets. The shares stay the same,
 // an equal split becomes a weighted one if a wallet had several parts. A wallet is paid if all its parts were.
@@ -59,12 +59,21 @@ function mergeAmong(it, walletOf) {
   };
 }
 
-// Who covers what is over the budget of a gift: '' = its buyer, 'r' = the recipient's wallet, 'e' = everyone, equally.
+// Who covers what is over the budget of a gift: '' = as in its pool, 'b' = its buyers, 'r' = the recipient's wallet, 'e' = everyone,
+// equally. Of a pool '' = the buyers.
 // Before v3 the default was the recipient's wallet, and everyone for a recipient outside the wallets: those links keep their amounts.
 function overOf(it, v, buyer, recipient) {
-  if (v >= 3) return ['r', 'e'].includes(it.over) ? it.over : '';
+  if (v >= 3) return ['b', 'r', 'e'].includes(it.over) ? it.over : '';
   if (bool(it.split) || !recipient) return 'e';
   return buyer && buyer !== recipient ? 'r' : '';
+}
+
+// What a recipient gets: one line for each thing, with its own buyer. Before v4 a gift was one thing.
+function thingsOf(it, v, walletOf) {
+  const ids = new Set();
+  const list = v >= 4 ? (Array.isArray(it.list) ? it.list : []) : [it];
+  const things = list.filter((x) => int(x?.id) && !ids.has(x.id) && ids.add(x.id)).map((x) => ({ id: x.id, name: str(x.name), price: num(x.price), by: walletOf(x.by) }));
+  return things.length ? things : [{ id: it.id, name: '', price: 0, by: 0 }];
 }
 
 export function normalize(raw) {
@@ -112,7 +121,15 @@ export function normalize(raw) {
     const base = { id, t: it.t, name: str(it.name), paid: ints(it.paid) };
     if (it.t === 'g') {
       if (!legacy && !poolIds.has(it.pool)) continue;
-      s.items.push({ ...base, pool: legacy ? 0 : it.pool, kid: int(it.kid), by: walletOf(it.by), price: num(it.price), over: overOf(it, raw.v, walletOf(it.by) || s.pools.find((p) => p.id === it.pool)?.by, walletOf(it.kid)), among: ints(it.among).filter((w) => s.wallets.some((x) => x.id === w)) });
+      const list = thingsOf(it, raw.v, walletOf);
+      const buyer = list[0].by || s.pools.find((p) => p.id === it.pool)?.by || walletOf(it.kid);
+      // Who has paid whom, as "debtor>buyer". Before v4 a gift had one buyer, so only the debtors were listed.
+      const paidTo = raw.v >= 4 ? (Array.isArray(it.paidTo) ? it.paidTo : []).filter((k) => /^\d+>\d+$/.test(k)) : buyer ? base.paid.map((id) => `${walletOf(id) || id}>${buyer}`) : [];
+      s.items.push({
+        id, t: 'g', pool: legacy ? 0 : it.pool, kid: int(it.kid), who: int(it.kid) ? '' : str(it.who), list,
+        over: overOf(it, raw.v, list[0].by || s.pools.find((p) => p.id === it.pool)?.by, walletOf(it.kid)),
+        among: ints(it.among).filter((w) => s.wallets.some((x) => x.id === w)), paidTo: [...new Set(paidTo)],
+      });
     } else if (it.t === 'e') {
       const among = ints(it.among);
       const mode = ['w', 'x'].includes(it.mode) ? it.mode : '';
@@ -148,7 +165,7 @@ export function compact(state) {
     wallets: state.wallets.map((w) => drop({ ...w, people: w.people.map((p) => drop({ ...p, kid: p.kid ? 1 : 0 })) })),
     pools: state.pools.map((p) => drop({ ...p, own: p.own ? 1 : 0 })),
     items: state.items.map((it) =>
-      drop({ ...it, wt: it.wt && Object.keys(it.wt).length ? it.wt : '', ex: it.ex && Object.keys(it.ex).length ? it.ex : '' }),
+      drop({ ...it, ...(it.list && { list: it.list.map(drop) }), wt: it.wt && Object.keys(it.wt).length ? it.wt : '', ex: it.ex && Object.keys(it.ex).length ? it.ex : '' }),
     ),
   };
 }

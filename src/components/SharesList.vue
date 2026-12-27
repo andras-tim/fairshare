@@ -19,15 +19,15 @@ const error = computed(() => {
 
 <template>
   <p v-if="error" class="warn small">{{ error }}</p>
-  <details v-else>
+  <details v-if="!error || (item.t === 'g' && res.shares.length)">
     <summary><b>{{ t('sharesLabel') }}:</b> {{ t('sharesCount', { n: owing.length, paid: owing.filter((s) => s.paid).length }) }}</summary>
     <ul class="shares">
-      <li v-for="s in res.shares" :key="s.debtor" :class="{ self: s.self, done: s.paid }">
+      <li v-for="s in res.shares" :key="`${s.debtor}>${s.creditorWallet}`" :class="{ self: s.self, done: s.paid }">
         <span class="grow">{{ walletLabel(s.debtor) }} → {{ walletLabel(s.creditorWallet) }}</span>
         <span class="num">{{ money(s.units) }}</span>
         <span v-if="s.self" class="muted small tag">{{ t('own') }}</span>
         <label v-else class="check">
-          <input type="checkbox" :checked="s.paid" @change="togglePaid(item, s.debtor, $event.target.checked)" />
+          <input type="checkbox" :checked="s.paid" @change="togglePaid(item, s, $event.target.checked)" />
           {{ t('paid') }}
         </label>
       </li>

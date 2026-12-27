@@ -7,10 +7,11 @@ import MenuButton from './MenuButton.vue';
 import PartySelect from './PartySelect.vue';
 import ItemShell from './ItemShell.vue';
 import { itemShares, poolWallets, decimalsFor, toUnits } from '../lib/calc.js';
+import { vFresh } from '../fresh.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ pool: { type: Object, required: true } });
-const { sheet, view, idx, t, money, moneyOf, wname, walletOptions, add, giftless, removePool } = useStore();
+const { sheet, view, idx, t, money, moneyOf, wname, walletOptions, personName, add, giftless, removePool } = useStore();
 const gifts = computed(() => sheet.value.items.filter((it) => it.t === 'g' && it.pool === props.pool.id));
 // Adults and children are told apart only where somebody is marked as a child.
 const giftOptions = computed(() => {
@@ -33,8 +34,8 @@ const budget = computed(() => {
 
 const closed = computed(() => view.closedPools.includes(props.pool.id));
 const toggle = () => (view.closedPools = closed.value ? view.closedPools.filter((x) => x !== props.pool.id) : [...view.closedPools, props.pool.id]);
-const total = computed(() => money(gifts.value.reduce((n, g) => n + toUnits(g.price || props.pool.price, decimalsFor(sheet.value.cur)), 0)));
-const missing = computed(() => gifts.value.filter((g) => itemShares(sheet.value, g, idx.value).error).length);
+const total = computed(() => money(gifts.value.reduce((n, g) => n + (itemShares(sheet.value, g, idx.value).info?.price ?? 0), 0)));
+const missing = computed(() => gifts.value.filter((g) => !personName(g) || itemShares(sheet.value, g, idx.value).error).length);
 
 function setIn(id, on) {
   props.pool.out = on ? props.pool.out.filter((x) => x !== id) : [...props.pool.out, id];
@@ -42,7 +43,7 @@ function setIn(id, on) {
 </script>
 
 <template>
-  <div class="card pool" :class="{ closed }">
+  <div v-fresh="pool.id" class="card pool" :class="{ closed }">
     <button v-if="closed" type="button" class="shead" aria-expanded="false" @click="toggle">
       <span class="stext"><strong>{{ pool.name || t('poolName') }}</strong><span class="ssub">{{ t('giftCount', { n: gifts.length }) }}</span></span>
       <span class="num samount">{{ total }}</span>
@@ -67,6 +68,14 @@ function setIn(id, on) {
           <label v-else class="field"><span class="lbl">{{ t('perWallet') }}</span><AmountInput v-model="pool.per" /></label>
         </div>
         <label class="field"><span class="lbl">{{ t('boughtBy') }}</span><PartySelect v-model="pool.by" :options="[{ value: 0, label: t('recipient') }, ...walletOptions()]" :choose="false" /></label>
+        <label v-if="pool.mode !== 'p'" class="field">
+          <span class="lbl">{{ t('overage') }}</span>
+          <select v-model="pool.over">
+            <option value="">{{ t('overPoolBuyer') }}</option>
+            <option value="r">{{ t('recipient') }}</option>
+            <option value="e">{{ t('overSplit') }}</option>
+          </select>
+        </label>
         <div class="field">
           <span class="lbl">{{ t('participants') }}</span>
           <div class="row wrap">
@@ -76,6 +85,7 @@ function setIn(id, on) {
           </div>
           <label class="check"><input v-model="pool.own" type="checkbox" /> {{ t('ownToo') }}</label>
         </div>
+        <p class="small muted">{{ t('poolDefaults') }}</p>
         <button type="button" class="link rm" @click="removePool(pool)">{{ t('removePool') }}</button>
       </details>
       <div v-if="gifts.length" class="shells"><ItemShell v-for="g in gifts" :key="g.id" :item="g" /></div>

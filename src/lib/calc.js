@@ -66,6 +66,19 @@ export function giftWallets(state, pool, item, idx = buildIndex(state)) {
   return poolWallets(state, pool).filter((w) => pool.own || w !== kidWallet);
 }
 
+// Splits what each payer pays among the buyers in proportion to what they are to get. Both the payers' and the buyers' sums stay exact.
+function spread(owe, get) {
+  const left = [...get.values()];
+  const out = [];
+  for (const [payer, units] of owe) {
+    splitWeighted(units, left).forEach((u, i) => {
+      left[i] -= u;
+      if (u) out.push([payer, [...get.keys()][i], u]);
+    });
+  }
+  return out;
+}
+
 // Returns { shares, info, error }.
 // share: { debtor (party id), debtorWallet, creditorWallet, units, self, paid }
 export function itemShares(state, item, idx = buildIndex(state)) {
@@ -78,7 +91,7 @@ export function itemShares(state, item, idx = buildIndex(state)) {
       creditorWallet,
       units,
       self: debtorWallet === creditorWallet,
-      paid: item.paid.includes(paidKey),
+      paid: !!item.paid?.includes(paidKey),
     };
   };
 
@@ -112,33 +125,54 @@ export function itemShares(state, item, idx = buildIndex(state)) {
     const pool = state.pools.find((p) => p.id === item.pool);
     if (!pool) return { shares: [], error: 'pool' };
     const kidWallet = idx.walletOf(item.kid); // none: the gift is for somebody outside the wallets
-    const buyerWallet = idx.walletOf(item.by || pool.by) ?? kidWallet;
-    if (!buyerWallet) return { shares: [], error: 'kid' };
-    const price = toUnits(item.price || pool.price, dec);
+    const bought = new Map(); // buyer's wallet -> units
+    let missing = false; // a thing without a price; the others still count
+    for (const x of item.list) {
+      const buyer = idx.walletOf(x.by || pool.by) ?? kidWallet;
+      if (!buyer) return { shares: [], error: 'kid' };
+      const units = toUnits(x.price || (item.list.length === 1 ? pool.price : 0), dec); // the common price is for the whole gift
+      missing ||= units <= 0;
+      bought.set(buyer, (bought.get(buyer) ?? 0) + units);
+    }
+    const price = [...bought.values()].reduce((a, b) => a + b, 0);
     const per = toUnits(pool.per, dec);
     const contributors = giftWallets(state, pool, item, idx);
     const n = contributors.length;
     const budget = pool.mode === 'p' ? price : per * n;
-    const info = { kidWallet, buyerWallet, budget, price, overage: Math.max(0, price - budget), left: Math.max(0, budget - price), n };
+    const info = { kidWallet, buyers: [...bought.keys()], budget, price, overage: Math.max(0, price - budget), left: Math.max(0, budget - price), n };
     if (price <= 0) return { shares: [], info, error: 'price' };
     if (!n) return { shares: [], info, error: 'pool' };
 
     const owe = new Map(); // wallet -> units
+    const own = new Map(); // what a buyer covers of its own purchase
     const add = (w, u) => owe.set(w, (owe.get(w) ?? 0) + u);
     if (price <= budget) {
       splitEven(price, n).forEach((u, i) => add(contributors[i], u));
     } else {
       contributors.forEach((w) => add(w, per));
-      if (item.over === 'e') {
+      const rule = item.over || pool.over || 'b';
+      if (rule === 'e') {
         // The recipient's wallet is in the split even when it pays nothing into the pool.
         const splitters = !kidWallet || contributors.includes(kidWallet) ? contributors : [kidWallet, ...contributors];
         splitEven(info.overage, splitters.length).forEach((u, i) => add(splitters[i], u));
+      } else if (rule === 'r' && kidWallet) {
+        add(kidWallet, info.overage);
       } else {
-        add((item.over === 'r' && kidWallet) || buyerWallet, info.overage);
+        // Every buyer covers it in proportion to what it bought.
+        const parts = splitWeighted(info.overage, [...bought.values()]);
+        [...bought].forEach(([w, u], i) => {
+          own.set(w, parts[i]);
+          bought.set(w, u - parts[i]);
+        });
       }
     }
-    const shares = [...owe].filter(([, u]) => u > 0).map(([w, u]) => mk(w, buyerWallet, u));
-    return { shares, info };
+    const shares = spread(owe, bought).map(([w, buyer, u]) => {
+      const covers = w === buyer ? own.get(w) ?? 0 : 0;
+      if (covers) own.delete(w);
+      return { ...mk(w, buyer, u + covers), paid: item.paidTo.includes(`${w}>${buyer}`) };
+    });
+    for (const [w, u] of own) if (u) shares.push({ ...mk(w, w, u), paid: false });
+    return { shares, info, ...(missing && { error: 'price' }) };
   }
 
   return { shares: [] };

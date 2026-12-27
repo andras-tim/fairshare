@@ -45,9 +45,11 @@ The words on the page changed over time, the names in the code and in the link f
 | private, shared, not saved / privát, megosztott, nincs mentve | `ProjectTag`; `view.kept`, `shared.secret` | where the open project is, always beside its name. A shared project is "megosztott projekt", never "közös"; it is encrypted, so nothing is "public" |
 | gift group / ajándékcsoport | `pools` | `mode`: `''` = equal parts, at most `per` per wallet, `'p'` = equal parts with no limit |
 | wallets that chip in / beszálló pénztárcák | `out` of a pool, `among` of a gift | `out` lists who is left out; an empty `among` means the wallets of the pool |
-| recipient / megajándékozott | `kid` | any person, not only a child; `0` = somebody outside the wallets |
-| bought by / ki vette | `by` | of a gift `0` = the buyer of the pool, and there `0` = the recipient's wallet |
-| overage covered by / a kereten felüli részt fizeti | `over` | `''` = the buyer's wallet, `'r'` = the recipient's, `'e'` = everyone, equally; links before `v: 3` had `split` |
+| recipient / megajándékozott | `kid`, `who` | any person, not only a child; `0` = somebody outside the wallets, whose name is `who`. One gift item per recipient in a pool |
+| gift, thing / ajándék | `list` of a gift | `{ id, name, price, by }`; links before `v: 4` had these three on the gift itself |
+| bought by / ki vette | `by` | of a thing `0` = the buyer of the pool, and there `0` = the recipient's wallet |
+| overage covered by / a kereten felüli részt fizeti | `over` | of a gift `''` = as in the pool, `'b'` = the buyers, `'r'` = the recipient's wallet, `'e'` = everyone, equally; of a pool `''` = the buyers; links before `v: 3` had `split` |
+| paid / fizetve, of a gift | `paidTo` | `"debtor>buyer"`, because a gift can have several buyers; other items have `paid`, a list of debtors |
 | who pays whom / ki kinek fizet | `simplify` | `false` = each pair settles its own debt (default), `true` = merged; links before `v: 3` without it are merged |
 | receipt / blokk | `receipts()` in `calc.js` | one per payer and receiver; its lines and moves add up to the total |
 | gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | |
@@ -88,7 +90,12 @@ Every text has the contrast of WCAG 2.2 AA (4.5:1, large text 3:1), hints and di
 `opacity`. The edge of a field has 3:1 (`--edge`). `test/e2e/contrast.spec.js` measures it on every page and panel in both modes; add a new panel to it.
 
 **One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
-it is split. A setting that only sometimes has an effect (who covers the overage) is shown only then.
+it is split. A rule that is agreed in advance (who covers the overage) is shown from the start, not only once it applies; it is left out
+only where it can never apply (a group without a limit).
+
+**What is added gets the cursor** in its first field: the `add` action sets `view.fresh`, `v-fresh` on its element does the rest.
+
+**What opens above the page** (`.panel`, `.menulist`) has the edge `--edge` and the colour `--pop`: a shadow alone is not seen in the dark mode.
 
 ## Adding a field to the state
 

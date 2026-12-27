@@ -1,13 +1,14 @@
 // The contents of a receipt, for the page, the picture and the text. See receipts() in lib/calc.js for the numbers.
 import { useStore } from './store.js';
 
-const { sheet, idx, t, money, walletLabel, payMethods, dayText } = useStore();
+const { sheet, idx, personName, thingNames, t, money, walletLabel, payMethods, dayText } = useStore();
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-function label(it) {
+// Of a gift with several buyers only what `buyer` paid is named.
+function label(it, buyer) {
   if (it.t === 'g') {
-    const who = it.kid ? idx.value.people.get(it.kid)?.name || walletLabel(idx.value.walletOf(it.kid)) : '';
-    const what = it.name || sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat');
+    const who = personName(it);
+    const what = thingNames(it, buyer) || sheet.value.pools.find((p) => p.id === it.pool)?.name || t.value('giftWhat');
     return who ? `${what} (${who})` : what;
   }
   if (it.t === 'p') return [it.name || t.value('payment'), dayText(it.date)].filter(Boolean).join(', ');
@@ -24,7 +25,7 @@ function groupsOf(receipt) {
   for (const l of receipt.lines) {
     const head = t.value(`rline.${l.item.t === 'd' ? `${l.kind}Debt` : l.kind}`, { name });
     const group = l.units < 0 ? into(off, `${t.value('rline.off')}: ${head}`) : into(out, head);
-    group.lines.push({ label: label(l.item), amount: amount(l.units) });
+    group.lines.push({ label: label(l.item, l.kind === 'due' ? receipt.from : receipt.to), amount: amount(l.units) });
   }
   const moves = receipt.moves.map((m) => ({ label: t.value(`move.${m.kind}`, { name: walletLabel(m.wallet) }), amount: amount(m.units) }));
   return [...out, ...off, ...(moves.length ? [{ head: t.value('move.head'), lines: moves }] : [])];

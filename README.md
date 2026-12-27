@@ -14,8 +14,12 @@ Live: https://andras-tim.github.io/fairshare/
   (e.g. birthdays, calendars), any number of them, each with its own name, rules, participating wallets and gifts.
   - Each wallet pays an equal part of the price, with or without a limit per wallet (see "How a gift is split").
   - The paying wallets come from the group, and any gift can have a list of its own.
-  - The gift is bought by the recipient's wallet by default, by one wallet for the whole group, or by any other.
-  - The recipient can be somebody outside the wallets; then the gift needs a buyer.
+  - A person has one line in a group, with one budget: a list of things, each with its price and its buyer. Adding a gift for
+    somebody who has one already goes into that line. Links made before v0.7.0 can hold several lines of one person, each with
+    a budget of its own; a button merges them.
+  - A thing is bought by the recipient's wallet by default, by one wallet for the whole group, or by any other.
+  - The recipient can be somebody outside the wallets, with a name; then the gift needs a buyer.
+  - The settings of the group (limit, paying wallets, buyer, who covers the overage) are the defaults of its gifts.
   - "Add gift" adds one gift, or one for everyone, every adult or every child who has none in the group yet.
 - **Shared expense:** anything that is not a gift: paid by one wallet, split among the chosen wallets: equally, by weights (default 1 each) or
   by exact amounts that must add up to the total.
@@ -60,10 +64,11 @@ remembers that choice (`localStorage`; written only when the switch is used). A 
    list of its own is paid by exactly the wallets on that list.
 2. **How much:** the price is divided equally among them.
 3. **The limit:** no wallet pays more than the limit of the group for one gift. Paying wallets x limit = budget.
-4. **Over the budget:** the rest is covered by the **buyer's wallet**: whoever spends more than agreed bears it. It can be
-   switched per gift to the recipient's wallet (for a child: the parents), or to "everyone, equally": the paying wallets
+4. **Over the budget:** the rest is covered by the **buyer's wallet**: whoever spends more than agreed bears it, and several
+   buyers do in proportion to what they bought. It can be switched for the group or for one gift to the recipient's wallet (for a child: the parents), or to "everyone, equally": the paying wallets
    and the recipient's wallet. By default the buyer is the recipient's wallet, so the first two are the same.
-5. **Who gets the money:** the wallet that bought the gift. By default that is the recipient's wallet.
+5. **Who gets the money:** the wallet that bought the gift. By default that is the recipient's wallet. Several buyers share what
+   each wallet pays in proportion to what they bought, so all of them get back the same part of their money.
 
 Example: 7 wallets, the limit is 5000, so 6 wallets pay and the budget is 30 000.
 
@@ -75,6 +80,9 @@ The page shows both ways how far a gift is from its budget: what is left of it, 
 | 30 000 | 5000 | 0 |
 | 36 000 | 5000 | 6000, the buyer's or the recipient's wallet |
 | 37 000, "everyone, equally" | 5000 + 1000 | 1000, the recipient's wallet |
+
+Several buyers: 4 wallets pay at most 5000 each, so the budget is 20 000. Anna bought for 15 000 and Ben for 10 000: every wallet
+pays 3000 to Anna and 2000 to Ben, and of the 5000 over the budget Anna covers 3000 and Ben 2000.
 
 A gift group without a limit has only steps 1, 2 and 5. Example: calendars at one price each (given once for the whole
 group), all bought by one wallet, where each calendar is split among other wallets.
@@ -100,7 +108,7 @@ or an item, after the receipts were shared makes other amounts.
 never sent to the web server. A decoded state is untrusted input and is normalized field by field
 (`src/lib/state.js`). The state is `v: 3`. Older links are converted when opened and keep their amounts:
 `v: 1` (up to v0.2.0) had one pool in `gift`, and a person named as payer, debtor or participant becomes their wallet;
-`v: 2` (up to v0.4.0) had `split` for the overage and merged the payments by default.
+`v: 3` (up to v0.6.1) had one thing with one buyer per gift. `v: 2` (up to v0.4.0) had `split` for the overage and merged the payments by default.
 Typical sizes: the built-in example is about 570 characters.
 
 ## The shared project

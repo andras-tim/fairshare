@@ -9,11 +9,11 @@ import { giftWallets, itemShares, toUnits, decimalsFor } from '../lib/calc.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ item: { type: Object, required: true } });
-const { sheet, idx, t, money, walletLabel, dayText } = useStore();
+const { sheet, idx, t, money, walletLabel, dayText, personName, thingNames } = useStore();
 const editor = computed(() => ({ g: GiftCard, e: ExpenseCard, d: DebtCard, p: PaymentCard })[props.item.t]);
 const name = (w) => (w ? walletLabel(w) : '?');
 
-const ASK = { g: 'askGift', e: 'askExpense', d: 'askDebt' };
+const ASK = { e: 'askExpense', d: 'askDebt' };
 const line = computed(() => {
   const it = props.item;
   const res = itemShares(sheet.value, it, idx.value);
@@ -22,15 +22,14 @@ const line = computed(() => {
   if (it.t === 'g') {
     const pool = sheet.value.pools.find((p) => p.id === it.pool);
     const rw = idx.value.walletOf(it.kid);
-    const who = it.kid ? idx.value.people.get(it.kid)?.name || name(rw) : t.value('someoneElse');
-    const by = name(idx.value.walletOf(it.by || pool.by) ?? rw);
+    const who = personName(it);
+    const by = res.info ? res.info.buyers.map(name).join(', ') : '?';
     const n = giftWallets(sheet.value, pool, it, idx.value).length;
-    const price = units(it.price || pool.price);
     const left = res.info?.price && res.info.left ? t.value('leftNote', { amount: money(res.info.left) }) : '';
     const over = res.info?.overage ? t.value('overageNote', { amount: money(res.info.overage) }) : '';
     return {
-      icon: 'gift', who: rw ?? 0, title: it.name || t.value('giftWhat'), amount: price,
-      sub: t.value('giftLine', { who, by, n }), flag: error || over, note: left,
+      icon: 'gift', who: rw ?? 0, title: who || t.value('noRecipient'), amount: money(res.info?.price ?? 0),
+      sub: [thingNames(it), t.value('giftLine', { by, n })].filter(Boolean).join(' · '), flag: (who ? '' : t.value('missing.who')) || error || over, note: left,
       bar: res.info?.price && pool.mode !== 'p' ? Math.min(res.info.budget, res.info.price) / Math.max(res.info.budget, res.info.price) : 0,
     };
   }
