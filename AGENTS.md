@@ -23,6 +23,9 @@ for the concepts and the layout.
   rename or reuse a field.
 - **The store never learns the contents:** only encrypted data and the derived id leave the browser, and only for a
   shared project. Never send, log or put into a query string the secret after `#r=`.
+- **A view never tells about a gift meant for its person:** what is left out is not in the data at all (`src/lib/view.js`), and
+  cannot be worked out from the rest (sums, payments, numbers of the items). What a view sends back is untrusted: only
+  `receivedIn()` reads it. A change of the state or of the shares comes with a case in `test/view.test.js`.
 - **The device keeps a project only from its first change** or when asked, and the page always shows where a project is. Never keep
   one that was only opened, and never without a way to remove it.
 - **Money in integer minor units** in `calc.js`; split remainders deterministically.
@@ -52,7 +55,10 @@ The words on the page changed over time, the names in the code and in the link f
 | paid / fizetve, of a gift | `paidTo` | `"debtor>buyer"`, because a gift can have several buyers; other items have `paid`, a list of debtors |
 | who pays whom / ki kinek fizet | `simplify` | `false` = each pair settles its own debt (default), `true` = merged; links before `v: 3` without it are merged |
 | receipt / blokk | `receipts()` in `calc.js` | one per payer and receiver; its lines and moves add up to the total |
-| gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | |
+| gift, expense, debt, payment | `t`: `g`, `e`, `d`, `p` | `o`, only in a view: what the wallet has bought |
+| admin link | `shared.secret` | the link of the shared project: sees and edits everything |
+| link for one person / link egy embernek | `views`: `{ id, r }`; `only` in the view itself | a view: a shared project of its own (`lib/view.js`) with its own secret |
+| I have received it / Megkaptam | `got` of a payment | marked in a view, taken over by an open page of the whole project |
 
 **The rules are in README.md, "How a gift is split"; the texts on the page must say the same.** The tests check the
 amounts, not what a label claims, so for every new or shortened text about money:
@@ -92,6 +98,10 @@ Every text has the contrast of WCAG 2.2 AA (4.5:1, large text 3:1), hints and di
 **One field order in every editor:** for whom, what, how much, from whom (who bought or paid it), who bears the rest or how
 it is split. A rule that is agreed in advance (who covers the overage) is shown from the start, not only once it applies; it is left out
 only where it can never apply (a group without a limit).
+
+**Simple for who uses nothing special:** a feature most projects do not need is closed to one line that tells what is set in it (a
+`<details>`), and one never needed is not shown at all. What must be filled in is open when it is added. Do not close what
+people need to see to understand the result.
 
 **What is added gets the cursor** in its first field: the `add` action sets `view.fresh`, `v-fresh` on its element does the rest.
 

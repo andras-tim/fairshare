@@ -71,7 +71,7 @@ async function check(page, where) {
 }
 
 for (const colorScheme of ['light', 'dark']) {
-  test(`every text has enough contrast, ${colorScheme}`, async ({ page }) => {
+  test(`every text has enough contrast, ${colorScheme}`, async ({ page, context }) => {
     test.setTimeout(60_000);
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     page.on('dialog', (d) => d.accept());
@@ -129,5 +129,17 @@ for (const colorScheme of ['light', 'dark']) {
     await expect(tag).toHaveText('Shared');
     await check(page, 'shared');
     await panel(page.getByRole('button', { name: 'Projects' }), 'projects, one shared');
+    await tag.click();
+    await page.getByText('Link for one person').click();
+    await page.getByLabel('For whom').selectOption({ label: 'Helen' });
+    await expect(page.locator('.views li')).toHaveCount(1);
+    await check(page, 'link for one person');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.locator('.views').getByRole('button', { name: 'Copy link' }).click();
+    await page.goto(await page.evaluate(() => navigator.clipboard.readText()));
+    await page.reload(); // only the hash has changed
+    await expect(page.getByText('This is the part of Helen')).toBeVisible();
+    await check(page, 'the part of one person');
+    await panel(tag, 'sharing, the part of one person');
   });
 }

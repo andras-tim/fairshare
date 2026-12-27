@@ -14,7 +14,7 @@ const { sheet, t, kept, projects, openSheet, templateOf, exampleState, emptyStat
     </div>
     <h3>{{ t('newSheet') }}</h3>
     <p v-if="!kept && sheet.wallets.length" class="notice small">{{ t('newSheetHelp') }}</p>
-    <div v-if="sheet.wallets.length" class="choice">
+    <div v-if="sheet.wallets.length && !sheet.only" class="choice">
       <button type="button" @click="openSheet(templateOf(sheet), true)">{{ t('template') }}</button>
       <p class="muted small">{{ t('templateHelp') }}</p>
     </div>

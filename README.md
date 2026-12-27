@@ -36,10 +36,12 @@ Live: https://andras-tim.github.io/fairshare/
 - **Share:** two ways, side by side.
   - A copy: the link holds the whole project, and whoever opens it gets a copy of their own. Copy the link, show it as a
     QR code, or use the system share sheet where the browser has one.
-  - One shared project: it is stored encrypted, and everyone who has its short link edits the same one; changes appear for
+  - One shared project: it is stored encrypted, and everyone who has its short link (the admin link) sees and edits the same one; changes appear for
     the others within about 5 seconds. It is deleted 2 weeks after its last change, which the page shows with the exact
     date; "Save to a link of my own" opens a copy that never expires.
   - Each of the two has its own link and QR code.
+  - A link for one person, from the panel of a shared project: what the wallet of that person pays, gets and has bought, but
+    never a gift meant for that person. The person can only mark the money that the wallet has received. The link can be withdrawn.
 - **New project:** with the same wallets, people and gift groups but no items (e.g. for next year), an empty one, or a
   filled-in example. The project that was open stays one step back in the browser. On the wallets page the wallets
   can be saved as a template: a link for a bookmark that always starts a new project with them.
@@ -106,7 +108,7 @@ or an item, after the receipts were shared makes other amounts.
 
 `#s=<state>`: the state as compact JSON, compressed with `deflate-raw` and base64url encoded. The part after `#` is
 never sent to the web server. A decoded state is untrusted input and is normalized field by field
-(`src/lib/state.js`). The state is `v: 3`. Older links are converted when opened and keep their amounts:
+(`src/lib/state.js`). The state is `v: 4`. Older links are converted when opened and keep their amounts:
 `v: 1` (up to v0.2.0) had one pool in `gift`, and a person named as payer, debtor or participant becomes their wallet;
 `v: 3` (up to v0.6.1) had one thing with one buyer per gift. `v: 2` (up to v0.4.0) had `split` for the overage and merged the payments by default.
 Typical sizes: the built-in example is about 570 characters.
@@ -123,6 +125,16 @@ server sees only the id and the encrypted state, never the secret. Anyone who ha
 - A page in the foreground polls every 5 seconds; without a connection it keeps the changes in memory and retries.
 - Undo takes back only the changes made on that page.
 
+**A link for one person** leads to a shared project of its own, with its own secret (`src/lib/view.js`), so what is left out is
+not in it at all:
+
+- it holds only the debts and payments of the wallet and what the wallet has bought. Gifts for the person are left out of the
+  amounts too, so these can differ from those of the whole project. With merged payments only the sums are shown;
+- it is per person, not per wallet, because the others in the wallet may see the gift;
+- the server knows nothing about the parts, so the open pages of the whole project keep them up to date, and take over the money
+  marked as received, within about 20 seconds. While nobody has the admin link open, nothing moves between the two;
+- withdrawing the link empties what is behind it. It is deleted with the project, 2 weeks after its last change.
+
 ## Layout
 
 | path | what |
@@ -137,6 +149,7 @@ server sees only the id and the encrypted state, never the secret. Anyone who ha
 | `src/lib/projects.js` | the projects kept on the device |
 | `src/sw.js`, `public/manifest.webmanifest` | the service worker (its file list comes from `vite.config.js`) and the description of the app |
 | `src/lib/share.js`, `src/lib/merge.js` | shared project: encryption, sync, three-way merge |
+| `src/lib/view.js` | what one person may see of a shared project |
 | `worker/` | the store of the shared projects, with its own `package.json` |
 | `src/lib/i18n.js` | UI strings |
 | `src/lib/qr.js` | QR code generator (byte mode, versions 1-40) |

@@ -80,7 +80,8 @@ onBeforeUnmount(() => {
       <h2>{{ t('newSheet') }}</h2>
     </template>
     <div class="row titlerow">
-      <EditableTitle v-model="sheet.title" class="grow" input-class="title" :placeholder="t('titlePh')" :label="t('titleLabel')" />
+      <h2 v-if="sheet.only" class="grow title">{{ sheet.title }}</h2>
+      <EditableTitle v-else v-model="sheet.title" class="grow" input-class="title" :placeholder="t('titlePh')" :label="t('titleLabel')" />
       <ProjectTag />
     </div>
     <label v-if="page === 'setup'" class="field inline">
@@ -92,7 +93,7 @@ onBeforeUnmount(() => {
     <SharedBar />
   </header>
 
-  <nav class="tabs">
+  <nav v-if="!sheet.only" class="tabs">
     <button
       v-for="(p, i) in PAGES"
       :key="p"
@@ -112,6 +113,6 @@ onBeforeUnmount(() => {
     <ItemsPage v-else-if="page === 'items'" />
     <ResultPage v-else />
   </main>
-  <footer class="muted small">{{ t(shared.secret ? 'footerShared' : 'footer') }}</footer>
+  <footer v-if="!sheet.only" class="muted small">{{ t(shared.secret ? 'footerShared' : 'footer') }}</footer>
   <div v-if="view.toast" class="toast" role="status">{{ view.toast }}</div>
 </template>

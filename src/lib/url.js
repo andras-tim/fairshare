@@ -28,7 +28,8 @@ export async function unpackState(bytes) {
   return expand(JSON.parse(new TextDecoder().decode(json)));
 }
 
-export const encodeState = async (state) => toBase64Url(await packState(state));
+// The secrets of the views belong to the shared project, a copy of it does not get them.
+export const encodeState = async (state) => toBase64Url(await packState({ ...state, views: [] }));
 export const decodeState = async (text) => unpackState(fromBase64Url(text));
 
 // Hash params: s = state, or r = secret of a shared sheet, lang = language override, view = page, me = the wallet the result is shown for.

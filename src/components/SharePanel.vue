@@ -2,6 +2,7 @@
 // Where the project is, and the two ways to give it to others, each with its own link: a copy in the link, or one shared project.
 import { ref, onMounted } from 'vue';
 import ShareLink from './ShareLink.vue';
+import ViewLinks from './ViewLinks.vue';
 import { useStore } from '../store.js';
 
 defineProps({ kind: { type: String, required: true } }); // own, shared or none
@@ -20,15 +21,16 @@ onMounted(save);
   <div class="card panel">
     <div class="choice">
       <h3>{{ t(`tag.${kind}`) }}</h3>
-      <p class="muted small">{{ t(`tagHelp.${kind}`) }}</p>
+      <p class="muted small">{{ t(sheet.only ? 'viewHelp' : `tagHelp.${kind}`) }}</p>
       <button v-if="!kept && (!shared.secret || shared.ready)" type="button" @click="keepOpen">{{ t('keepHere') }}</button>
     </div>
     <div v-if="shared.secret && sheet.wallets.length" class="choice">
-      <h3>{{ t('shareSame') }}</h3>
-      <p class="muted small">{{ t('shareSameHelp') }}</p>
+      <h3>{{ t(sheet.only ? 'viewShare' : 'shareSame') }}</h3>
+      <p class="muted small">{{ t(sheet.only ? 'viewShareHelp' : 'shareSameHelp') }}</p>
       <ShareLink :url="shareUrl()" :qr="startedWithQr" />
     </div>
-    <div v-if="sheet.wallets.length" class="choice">
+    <ViewLinks v-if="shared.secret && shared.ready && !sheet.only" class="choice" />
+    <div v-if="sheet.wallets.length && !sheet.only" class="choice">
       <h3>{{ t('shareCopy') }}</h3>
       <p class="muted small">{{ t('shareCopyHelp') }}</p>
       <ShareLink :url="ownUrl()" />

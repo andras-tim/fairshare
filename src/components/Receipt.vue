@@ -6,7 +6,7 @@ import { docOf } from '../receipts.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ receipt: { type: Object, required: true } });
-const { sheet, t, copy, add } = useStore();
+const { sheet, idx, t, copy, add } = useStore();
 const doc = computed(() => docOf(props.receipt));
 const markPaid = () => add.payment(props.receipt.from, props.receipt.to, props.receipt.total / 10 ** decimalsFor(sheet.value.cur));
 </script>
@@ -30,8 +30,9 @@ const markPaid = () => add.payment(props.receipt.from, props.receipt.to, props.r
         </p>
       </section>
     </div>
-    <div class="row wrap noprint">
-      <button type="button" class="iconed" @click="markPaid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 7" /></svg>{{ t('hasPaid') }}</button>
+    <!-- in a view only who gets the money can tell that it has come -->
+    <div v-if="!sheet.only || idx.walletOf(sheet.only) === receipt.to" class="row wrap noprint">
+      <button type="button" class="iconed" @click="markPaid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 7" /></svg>{{ t(sheet.only ? 'gotIt' : 'hasPaid') }}</button>
     </div>
   </article>
 </template>

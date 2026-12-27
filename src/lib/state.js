@@ -13,6 +13,8 @@ export function emptyState() {
     wallets: [],
     pools: [],
     items: [],
+    views: [], // of a shared project: { id: a person, r: the secret of what they may see }, see view.js
+    only: 0, // this is such a view, of this person
   };
 }
 
@@ -27,7 +29,7 @@ export function randomId() {
 
 // A new sheet with the same wallets, people and pools, without any item.
 export function templateOf(state) {
-  return normalize({ ...JSON.parse(JSON.stringify(state)), items: [] });
+  return normalize({ ...JSON.parse(JSON.stringify(state)), items: [], views: [] });
 }
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -135,11 +137,18 @@ export function normalize(raw) {
       const mode = ['w', 'x'].includes(it.mode) ? it.mode : '';
       const pick = (o) => Object.fromEntries(among.filter((id) => o && typeof o === 'object' && o[id] !== undefined).map((id) => [id, num(o[id])]));
       s.items.push(mergeAmong({ ...base, by: walletOf(it.by), amount: num(it.amount), among, mode, wt: pick(it.wt), ex: pick(it.ex) }, walletOf));
+    } else if (it.t === 'o') { // only in a view: what the wallet has bought
+      s.items.push({ ...base, amount: num(it.amount) });
     } else if (it.t === 'd' || it.t === 'p') {
       const from = walletOf(it.from);
-      s.items.push({ ...base, paid: from && base.paid.includes(it.from) ? [from] : [], from, to: walletOf(it.to), amount: num(it.amount), ...(it.t === 'p' && { date: day(it.date) }) });
+      s.items.push({ ...base, paid: from && base.paid.includes(it.from) ? [from] : [], from, to: walletOf(it.to), amount: num(it.amount), ...(it.t === 'p' && { date: day(it.date), ...(it.got && { got: true }) }) }); // got: marked in a view, see view.js
     }
   }
+  const isPerson = (id) => s.wallets.some((w) => w.people.some((p) => p.id === id));
+  for (const x of Array.isArray(raw.views) ? raw.views : []) {
+    if (isPerson(x?.id) && /^[A-Za-z0-9_-]{22}$/.test(x.r) && !s.views.some((y) => y.id === x.id)) s.views.push({ id: x.id, r: x.r });
+  }
+  if (isPerson(raw.only)) s.only = raw.only;
   s.next = Math.max(int(raw.next), Math.max(0, ...seen) + 1);
   if (legacy) {
     const gifts = s.items.filter((it) => it.t === 'g');
@@ -159,7 +168,7 @@ export function compact(state) {
       Object.entries(o).filter(([, v]) => !(v === '' || v === false || v === 0 || (Array.isArray(v) && !v.length))),
     );
   return {
-    ...drop({ v: state.v, title: state.title, next: state.next }),
+    ...drop({ v: state.v, title: state.title, next: state.next, only: state.only, views: state.views }),
     ...(state.cur !== 'HUF' ? { cur: state.cur } : {}),
     ...(state.simplify ? { simplify: 1 } : {}),
     wallets: state.wallets.map((w) => drop({ ...w, people: w.people.map((p) => drop({ ...p, kid: p.kid ? 1 : 0 })) })),

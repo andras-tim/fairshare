@@ -4,11 +4,12 @@ import ItemShell from './ItemShell.vue';
 import Receipt from './Receipt.vue';
 import SendReceipts from './SendReceipts.vue';
 import { balances, receipts, transfers, itemShares, decimalsFor, toUnits } from '../lib/calc.js';
+import { isWithdrawn } from '../lib/view.js';
 import { useStore } from '../store.js';
 
 const { sheet, view, idx, dayText, payMethods, personName, thingNames, t, money, wname, walletLabel, walletOptions, shareUrl, copy, save, goPage, add } = useStore();
 
-const focus = computed(() => (idx.value.wallets.has(view.me) ? view.me : 0));
+const focus = computed(() => (sheet.value.only ? idx.value.walletOf(sheet.value.only) : idx.value.wallets.has(view.me) ? view.me : 0));
 const bal = computed(() => balances(sheet.value).bal);
 const list = computed(() => transfers(sheet.value).filter((tr) => !focus.value || tr.from === focus.value || tr.to === focus.value));
 const slips = computed(() => receipts(sheet.value).filter((r) => !focus.value || r.from === focus.value || r.to === focus.value));
@@ -70,14 +71,20 @@ function summaryText() {
   return lines.join('\n');
 }
 
+const bought = computed(() => sheet.value.items.filter((it) => it.t === 'o'));
+const moneyOf = (v) => money(toUnits(v, decimalsFor(sheet.value.cur)));
+const revoked = computed(() => isWithdrawn(sheet.value));
+
 const print = () => window.print();
 const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.value('linkCopied')));
 </script>
 
 <template>
-  <section class="settle">
+  <p v-if="revoked" class="notice">{{ t('viewRevoked') }}</p>
+  <section v-else class="settle">
     <h2>{{ focus ? t('settleFor', { name: wname(idx.wallets.get(focus)) }) : t('settle') }}</h2>
-    <div class="row wrap settlehead">
+    <p v-if="sheet.only" class="notice small">{{ t('viewNote', { name: idx.people.get(sheet.only)?.name || wname(shown[0]) }) }}</p>
+    <div v-else class="row wrap settlehead">
       <!-- stored in the project, so everyone who opens it gets the same transfers -->
       <label class="field inline">
         <span class="lbl">{{ t('settleMode') }}</span>
@@ -94,8 +101,8 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
         </select>
       </label>
     </div>
-    <p v-if="list.length" class="muted small">{{ sheet.simplify ? t(counts.merged < counts.pairs ? 'simplifyOnLess' : 'simplifyOn', counts) : t('simplifyOff', counts) }}</p>
-    <p v-if="list.length" class="notice small noprint">⚠️ {{ t('settleModeKeep') }}</p>
+    <p v-if="list.length && !sheet.only" class="muted small">{{ sheet.simplify ? t(counts.merged < counts.pairs ? 'simplifyOnLess' : 'simplifyOn', counts) : t('simplifyOff', counts) }}</p>
+    <p v-if="list.length && !sheet.only" class="notice small noprint">⚠️ {{ t('settleModeKeep') }}</p>
 
     <template v-if="slips.length">
       <template v-for="g in payers" :key="g.from">
@@ -113,16 +120,21 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
     </div>
   </section>
 
-  <section>
+  <section v-if="bought.length">
+    <h2>{{ t('viewBought') }}</h2>
+    <ul class="shares"><li v-for="it in bought" :key="it.id"><span class="grow">{{ it.name || t('expense') }}</span><span class="num">{{ moneyOf(it.amount) }}</span></li></ul>
+  </section>
+
+  <section v-if="!sheet.only">
     <h2>{{ t('payments') }}</h2>
     <p class="muted small">{{ t('paymentsHelp') }}</p>
     <div v-if="payments.length" class="shells"><ItemShell v-for="p in payments" :key="p.id" :item="p" /></div>
     <button type="button" @click="add.payment()">+ {{ t('addPayment') }}</button>
   </section>
 
-  <section>
+  <section v-if="!revoked">
     <h2>{{ t('balance') }}</h2>
-    <p class="muted small">{{ t('balanceHelp') }}</p>
+    <p v-if="!sheet.only" class="muted small">{{ t('balanceHelp') }}</p>
     <ul class="balances">
       <li v-for="w in shown" :key="w.id" :class="{ plus: bal.get(w.id) > 0, minus: bal.get(w.id) < 0 }">
         <details :open="!!focus">
@@ -132,7 +144,7 @@ const walletLink = (id) => save().then(() => copy(shareUrl('result', id), t.valu
               <span class="num">{{ bal.get(w.id) ? `${bal.get(w.id) > 0 ? t('gets') : t('pays')} ${money(Math.abs(bal.get(w.id)))}` : t('even') }}</span>
             </span>
           </summary>
-          <div class="row wrap">
+          <div v-if="!sheet.only" class="row wrap">
             <button type="button" class="link small" @click="walletLink(w.id)">🔗 {{ t('walletLink') }}</button>
             <button v-if="!focus" type="button" class="link small" @click="goPage('result', w.id)">{{ t('onlyThis') }}</button>
           </div>

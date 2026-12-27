@@ -1,11 +1,12 @@
 // App state: the sheet (synced to the URL hash), the view (page, wallet focus, language) and undo / redo.
 
 import { reactive, ref, computed, watch } from 'vue';
-import { PAY_METHODS, emptyState, exampleState, newId, randomId, templateOf } from './lib/state.js';
+import { PAY_METHODS, emptyState, exampleState, newId, normalize, randomId, templateOf } from './lib/state.js';
 import { encodeState, decodeState, readHash, writeHash } from './lib/url.js';
 import { detectLang, translator } from './lib/i18n.js';
 import { buildIndex, decimalsFor, toUnits } from './lib/calc.js';
-import { createSync, isSecret, newSecret } from './lib/share.js';
+import { createSync, isSecret, newSecret, putView } from './lib/share.js';
+import { WITHDRAWN, isWithdrawn, receivedIn, viewOf } from './lib/view.js';
 import { merge } from './lib/merge.js';
 import { PROJECTS_KEY, dropProject, findProject, putProject, readProjects } from './lib/projects.js';
 
@@ -55,7 +56,7 @@ const walletColor = (id) => COLORS[Math.max(0, sheet.value.wallets.findIndex((w)
 const t = computed(() => translator(lang.value));
 const idx = computed(() => buildIndex(sheet.value));
 // Without wallets only the setup page makes sense.
-const page = computed(() => (sheet.value.wallets.length ? view.page : 'setup'));
+const page = computed(() => (sheet.value.only ? 'result' : sheet.value.wallets.length ? view.page : 'setup'));
 
 watch(lang, (l) => {
   document.documentElement.lang = l;
@@ -255,13 +256,66 @@ const templateUrl = async () => linkTo({ s: await encodeState(templateOf(sheet.v
 // ---------- shared sheet ----------
 
 function startSync(secret) {
+  [viewsAt, viewsOf] = [0, ''];
   sync = createSync({
     api: SHARE_API,
     secret,
     getState: () => sheet.value,
     setState: takeRemote,
-    onStatus: (status, exp) => Object.assign(shared, { status, exp }),
+    onStatus: (status, exp) => {
+      Object.assign(shared, { status, exp });
+      if (status === 'saved' && shared.ready) refreshViews();
+    },
   });
+}
+
+// What single persons may see of the shared project (lib/view.js). Whoever has the whole project open keeps them up to date.
+let viewsAt = 0; // the last time they were looked at
+let viewsOf = ''; // for this state of the project
+let viewsBusy = false;
+
+async function refreshViews() {
+  const text = JSON.stringify(sheet.value);
+  if (viewsBusy || sheet.value.only || !sheet.value.views.length || Date.now() - viewsAt < (text === viewsOf ? 20_000 : 8_000)) return; // the store limits the requests
+  viewsBusy = true;
+  viewsAt = Date.now();
+  const mine = sync;
+  try {
+    for (const { id, r } of sheet.value.views) {
+      await putView({ api: SHARE_API, secret: r, exp: shared.exp, make(stored) {
+        // Another project is open by now, or somebody has just withdrawn the link and this page does not know it yet.
+        if (sync !== mine || isWithdrawn(stored)) return null;
+        const got = receivedIn(sheet.value, id, stored);
+        sheet.value.items.push(...got);
+        // What was received is taken out of the view only once it is stored in the project: the next save comes back here.
+        return got.length || sync.unsaved() ? null : viewOf(sheet.value, id);
+      } });
+    }
+    if (sync === mine) viewsOf = text;
+  } catch { /* the next save or poll tries again */ }
+  viewsBusy = false;
+}
+
+const viewUrl = (secret) => linkTo({ r: secret }, 'items');
+
+async function addView(id) {
+  const r = newSecret();
+  try {
+    await putView({ api: SHARE_API, secret: r, make: () => viewOf(sheet.value, id), exp: shared.exp });
+    sheet.value.views.push({ id, r });
+  } catch {
+    toast(t.value('shareFailed'));
+  }
+}
+
+// The link stays with whoever has it, so what is behind it is emptied.
+async function removeView(x) {
+  try {
+    await putView({ api: SHARE_API, secret: x.r, make: () => WITHDRAWN });
+    sheet.value.views = sheet.value.views.filter((y) => y.id !== x.id);
+  } catch {
+    toast(t.value('viewRemoveFailed'));
+  }
 }
 
 // Others changed something. The undo steps are carried over, so undo takes back only the changes made here.
@@ -489,7 +543,7 @@ const add = {
   },
   payment(from = 0, to = 0, amount = 0) {
     const s = sheet.value;
-    s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount, date: today() });
+    s.items.push({ id: nextId(s), t: 'p', name: '', paid: [], from, to, amount, date: today(), ...(s.only && { got: true }) });
     if (!amount) view.openItem = view.fresh = s.items.at(-1).id;
   },
 };
@@ -500,6 +554,6 @@ export function useStore() {
     setLang, undo, redo, save, load, shareUrl, copy, toast, goPage, goHome,
     money, moneyOf, wname, walletLabel, walletOptions, refCount, togglePaid, twinOf, mergeGift, personName, thingNames, removeItem, removePool, giftless, add,
     projects, kept, keepOpen, openProject, removeProject, openLastVersion,
-    shared, publish, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,
+    shared, publish, viewUrl, addView, removeView, ownUrl, templateUrl, openSheet, templateOf, exampleState, emptyState,
   };
 }

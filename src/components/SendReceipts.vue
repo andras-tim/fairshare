@@ -7,7 +7,7 @@ import { docOf, textOf } from '../receipts.js';
 import { useStore } from '../store.js';
 
 const props = defineProps({ receipts: { type: Array, required: true } }); // all of them of the same payer
-const { t, copy, toast, save, shareUrl } = useStore();
+const { sheet, t, copy, toast, save, shareUrl } = useStore();
 const docs = () => props.receipts.map(docOf);
 
 async function share(data) {
@@ -43,10 +43,10 @@ const sendLink = () => save().then(() => copy(shareUrl('result', props.receipts[
 const options = computed(() => [
   { label: t.value('sendImage'), run: sendImage },
   { label: t.value('sendText'), run: sendText },
-  { label: t.value('sendLink'), run: sendLink },
+  ...(sheet.value.only ? [] : [{ label: t.value('sendLink'), run: sendLink }]),
 ]);
 </script>
 
 <template>
-  <MenuButton :plus="false" icon="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8" :label="t('sendReceipt')" :note="t('sendNote')" :options="options" />
+  <MenuButton :plus="false" icon="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8" :label="t('sendReceipt')" :note="sheet.only ? '' : t('sendNote')" :options="options" />
 </template>

@@ -144,7 +144,7 @@ test('a shared project follows the edits of everyone, and a copy of it can be ke
   await page.getByRole('button', { name: 'Start with a QR code' }).click();
   await expect(page).toHaveURL(/#r=[\w-]{22}$/);
   await expect(page.locator('.sharebox .notice')).toContainText('Deleted on');
-  await expect(page.locator('.panel')).toContainText('Invite others to this shared project');
+  await expect(page.locator('.panel')).toContainText('Everyone who opens it sees everything and can edit everything');
   await expect(page.locator('.panel svg.qr path')).toHaveCount(1);
   await page.locator('.panel').getByRole('button', { name: 'QR code' }).last().click();
   await expect(page.locator('.panel svg.qr path')).toHaveCount(2); // the shared one and that of a copy
@@ -437,6 +437,16 @@ test('every menu and panel fits on a narrow phone', async ({ page }) => {
   for (const name of ['Projects', 'Language']) await fits(bar.getByRole('button', { name }), true);
   await tab(page, 'Result').click();
   await fits(page.locator('.payerline').first().getByRole('button', { name: 'Share' }));
+  await tag(page).click();
+  await page.getByRole('button', { name: 'Start shared editing' }).click();
+  await page.getByText('Link for one person').click();
+  await page.getByLabel('For whom').selectOption({ label: 'Helen' });
+  await expect(page.locator('.views li')).toHaveCount(1);
+  const { x, width } = await boxes.boundingBox();
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(360);
+  expect(await boxes.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.setViewportSize({ width: 320, height: 640 }); // the narrowest phones
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -585,4 +595,66 @@ test('an open panel stands out from the page', async ({ page }) => {
       await page.keyboard.press('Escape');
     }
   }
+});
+
+test('a link for one person shows only their part, and they can mark the money they have received', async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  await loadExample(page);
+  // A surprise for Helen, whose wallet gets money for the telescope.
+  await page.locator('.pool').getByRole('button', { name: 'Add gift' }).click();
+  await page.getByRole('button', { name: 'For one person' }).click();
+  const gift = page.locator('.pool .shell').last();
+  await gift.locator('select').first().selectOption({ label: 'Helen' });
+  await gift.locator('.things input').first().fill('Surprise scarf');
+  await gift.locator('input.amount').fill('9000');
+  await gift.getByLabel('Bought by').selectOption({ label: 'Ivan' });
+  await tag(page).click();
+  await page.getByRole('button', { name: 'Start shared editing' }).click();
+  await expect(tag(page)).toHaveText('Shared');
+  const panel = page.locator('.panel');
+  await expect(panel.getByLabel('For whom')).toBeHidden(); // closed until it is needed
+  await panel.getByText('Link for one person').click();
+  await panel.getByLabel('For whom').selectOption({ label: 'Helen' });
+  await expect(panel.locator('.views li')).toHaveCount(1);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await panel.locator('.views').getByRole('button', { name: 'Copy link' }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/#r=[\w-]{22}$/);
+  await page.keyboard.press('Escape');
+
+  const helen = await (await browser.newContext({ locale: 'en-US' })).newPage();
+  const errors = [];
+  helen.on('pageerror', (e) => errors.push(String(e)));
+  await helen.goto(link);
+  await expect(helen.getByText('This is the part of Helen')).toBeVisible();
+  await expect(helen.locator('main')).toContainText('Telescope (Gus)');
+  await expect(helen.locator('body')).not.toContainText('scarf');
+  await expect(helen.locator('.tabs, .editable, .shell')).toHaveCount(0);
+  await expect(helen.locator('.receiptbox', { hasText: 'Grandma Helen' }).first()).toBeVisible();
+
+  // Only for the money that comes to her; it reaches the project, and stays there.
+  const got = helen.getByRole('button', { name: 'I have received it' });
+  const n = await got.count();
+  expect(n).toBeGreaterThan(0);
+  expect(await helen.locator('.receiptbox').count()).toBeGreaterThan(n);
+  await got.first().click();
+  await expect(got).toHaveCount(n - 1);
+  await tab(page, 'Result').click();
+  await expect(page.locator('.shells .shell')).toHaveCount(1, { timeout: 40_000 });
+  await expect(page.locator('.shells .shell')).toContainText('→ Grandma Helen');
+  await helen.waitForTimeout(6000);
+  await expect(got).toHaveCount(n - 1);
+  await expect(page.locator('.shells .shell')).toHaveCount(1);
+
+  // A change of the project gets to her.
+  await page.locator('input.title').fill('New name');
+  await expect(helen.locator('h2.title')).toHaveText('New name', { timeout: 20_000 });
+
+  await tag(page).click();
+  await panel.getByText('Link for one person: Helen').click();
+  await panel.getByRole('button', { name: 'Withdraw the link' }).click();
+  await expect(panel.locator('.views li')).toHaveCount(0);
+  await expect(helen.getByText('This link has been withdrawn.')).toBeVisible({ timeout: 20_000 });
+  await expect(helen.locator('main')).not.toContainText('Telescope');
+  expect(errors).toEqual([]);
 });

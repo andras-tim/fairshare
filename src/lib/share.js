@@ -35,6 +35,28 @@ export async function unseal(key, data) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// Stores a view (view.js) under its own secret, unless the stored one is the same and lasts as long as the project (`exp`).
+// make(stored) gives the new one from the one in the store (or null), or nothing if it is not the time to store it.
+export async function putView({ api, secret, make, exp = 0 }) {
+  const { id, key } = await deriveKeys(secret);
+  const request = async (init) => {
+    const res = await fetch(`${api}/s/${id}`, { signal: AbortSignal.timeout(10000), ...init });
+    if (![200, 404, 412].includes(res.status)) throw new Error(`HTTP ${res.status}`);
+    return { code: res.status, body: res.status === 404 ? null : await res.json() };
+  };
+  let { body } = await request({ method: 'GET' });
+  for (let i = 0; i < 3; i++) {
+    const old = body && (await unseal(key, body.data).catch(() => null));
+    const state = make(old);
+    if (!state) return;
+    if (same(old, state) && body.exp > exp - 24 * 3600e3) return;
+    const res = await request({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rev: body?.rev ?? 0, data: await seal(key, state) }) });
+    if (res.code === 200) return;
+    body = res.body; // another page was faster, or it has just expired
+  }
+  throw new Error('view not stored');
+}
+
 // Keeps the page and the stored sheet in step.
 //   getState()        the sheet of the page
 //   setState(next)    called when others changed something; `next` already holds the unsaved local changes
